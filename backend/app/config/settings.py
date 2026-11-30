@@ -60,8 +60,9 @@ class Settings(BaseSettings):
     # EmbeddingGemma's documented task prompts. Set both to "" for models without prompt formats.
     embedding_document_prefix: str = "title: none | text: "
     embedding_query_prefix: str = "task: search result | query: "
-    # Qwen 3 "thinking" is disabled so answers stream immediately. Set to true to allow it.
-    ollama_think: bool = False
+    # "auto": models that report the "thinking" capability think in a hidden field, so reasoning never leaks into
+    # the answer (think=false is ignored by some builds, e.g. qwen3:4b). "true" / "false" force the setting.
+    ollama_think: Literal["auto", "true", "false"] = "auto"
     preview_max_characters: PositiveInt = 60000
 
     chunk_size: PositiveInt = 800
@@ -97,6 +98,16 @@ class Settings(BaseSettings):
     @property
     def mcp_config_file(self) -> Path:
         return _resolve(self.mcp_config_path)
+
+    @field_validator("ollama_think", mode="before")
+    @classmethod
+    def _think_mode(cls, value: object) -> object:
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        if isinstance(value, str):
+            value = value.strip().lower()
+            return {"1": "true", "0": "false", "yes": "true", "no": "false"}.get(value, value)
+        return value
 
     @field_validator("allowed_hosts", mode="before")
     @classmethod

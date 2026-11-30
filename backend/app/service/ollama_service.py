@@ -146,6 +146,18 @@ def find_embedded_tool_calls(text: str, tool_names: set[str]) -> list[ToolCallRe
     return calls
 
 
+def strip_leaked_reasoning(text: str) -> str:
+    """Remove chain-of-thought that a model printed into its answer.
+
+    Some thinking models (qwen3:4b with think=false) ignore the option and write their reasoning first, ending
+    with a closing think tag. Everything up to the last closing tag is reasoning, not the answer.
+    """
+    closing = "</think>"
+    if closing in text:
+        text = text.rsplit(closing, 1)[1]
+    return text.replace("<think>", "").strip()
+
+
 def model_matches(configured: str, installed: Sequence[str]) -> bool:
     """Untagged names also match `<name>:latest`; tagged names must match exactly (FR-12)."""
     names = set(installed)
@@ -165,14 +177,14 @@ class OllamaService:
         timeout_seconds: float,
         status_timeout_seconds: float,
         client: Any | None = None,
-        think: bool | None = False,
+        think: str = "auto",
     ) -> None:
         self.base_url = base_url
         self.timeout_seconds = timeout_seconds
         self.status_timeout_seconds = status_timeout_seconds
         self._think = think
         self._client = client or ollama.AsyncClient(host=base_url, timeout=timeout_seconds)
-        self._tool_support: dict[str, bool] = {}
+        self._capabilities: dict[str, frozenset[str]] = {}
 
     async def list_models(self, timeout: float | None = None) -> list[InstalledModel]:
         try:
@@ -223,16 +235,32 @@ class OllamaService:
 
     async def supports_tools(self, model: str) -> bool:
         """True when Ollama reports the "tools" capability for this model. Cached per model name."""
-        if model in self._tool_support:
-            return self._tool_support[model]
+        return "tools" in await self._model_capabilities(model)
+
+    async def _model_capabilities(self, model: str) -> frozenset[str]:
+        """Capabilities Ollama reports for a model (completion, tools, thinking, ...). Cached per model name.
+
+        A failed lookup returns an empty set and is not cached, so a later call can retry.
+        """
+        if model in self._capabilities:
+            return self._capabilities[model]
         try:
             info = await asyncio.wait_for(self._client.show(model), timeout=self.status_timeout_seconds)
-        except (*_CONNECTION_ERRORS, ollama.ResponseError) as exc:
+        except Exception as exc:  # capability probing must never break a chat
             logger.warning("ollama_show_failed", model_name=model, error_type=type(exc).__name__)
+            return frozenset()
+        capabilities = frozenset(getattr(info, "capabilities", None) or [])
+        self._capabilities[model] = capabilities
+        return capabilities
+
+    async def _think_for(self, model: str) -> bool | None:
+        """Value for Ollama's `think` option, or None to leave it out."""
+        if self._think == "true":
+            return True
+        if self._think == "false":
             return False
-        supported = "tools" in (getattr(info, "capabilities", None) or [])
-        self._tool_support[model] = supported
-        return supported
+        # auto: a model that can think does so in the hidden `thinking` field; others are left alone.
+        return True if "thinking" in await self._model_capabilities(model) else None
 
     async def chat_stream(
         self,
@@ -250,13 +278,17 @@ class OllamaService:
         }
         if tools:
             kwargs["tools"] = list(tools)
-        if self._think is not None:
-            kwargs["think"] = self._think
+        think = await self._think_for(model)
+        if think is not None:
+            kwargs["think"] = think
         tool_names = {t["function"]["name"] for t in tools or []}
         # With tools offered, hold back text that could be a JSON tool call until it is decided.
         held: list[str] = []
         streamed: list[str] = []
-        passthrough = not tool_names
+        # A thinking-capable model told NOT to think may still print its reasoning (qwen3:4b does): buffer the
+        # round and strip it at the end. When thinking is requested the reasoning arrives in a separate field.
+        cleanup = think is False and "thinking" in await self._model_capabilities(model)
+        passthrough = not tool_names and not cleanup
         try:
             stream = await self._client.chat(**kwargs)
             async for part in stream:
@@ -270,7 +302,7 @@ class OllamaService:
                     else:
                         held.append(message.content)
                         text = "".join(held)
-                        if text.strip() and not _maybe_text_tool_call(text):
+                        if not cleanup and text.strip() and not _maybe_text_tool_call(text):
                             passthrough = True
                             held = []
                             streamed.append(text)
@@ -279,12 +311,17 @@ class OllamaService:
                     yield ToolCallRequest(name=call.function.name, arguments=dict(call.function.arguments or {}))
             if held:
                 text = "".join(held)
+                if cleanup:
+                    text = strip_leaked_reasoning(text)
                 calls = parse_text_tool_calls(text, tool_names)
                 if calls:
                     for call in calls:
                         yield call
                 else:
-                    yield text
+                    if text:
+                        yield text
+                    for call in find_embedded_tool_calls(text, tool_names) if tool_names else []:
+                        yield call
             elif tool_names and streamed:
                 for call in find_embedded_tool_calls("".join(streamed), tool_names):
                     yield call

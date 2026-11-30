@@ -36,8 +36,11 @@ System instructions are in the system turn. Retrieved text is fenced between `<<
 **D-11. No conversation history in the prompt** (superseded by D-23)
 The spec's prompt structure contains only the system prompt, retrieved context and question, and long-term memory is out of scope. Each question is answered from retrieval alone.
 
-**D-12. Qwen 3 thinking disabled** (`OLLAMA_THINK=false`)
-Answers start streaming immediately instead of after a hidden reasoning phase. This is configurable.
+**D-12. Qwen 3 thinking: `OLLAMA_THINK=auto`** (changed 2026-11-30 after a live run).
+- **What was wrong:** the first version forced `think=false` for speed. Live testing showed some builds (`qwen3:4b`) ignore it and print their chain-of-thought into the answer, ending with a closing think tag.
+- **auto (default):** models that report the `thinking` capability get `think=true`, so Ollama puts the reasoning in a separate field that is never shown. Other models are left alone. The "Thinking..." indicator covers the wait.
+- **true / false:** these force the option. With `false`, a thinking-capable model's round is buffered and everything up to the last closing think tag is stripped (`strip_leaked_reasoning`), so reasoning never reaches the answer. The cost is that such a model does not stream token by token.
+- **Old values:** `1`, `0`, `yes` and `no` are still accepted.
 
 **D-13. Frontend libraries**
 - `next-themes`: the dark/light switch documented by shadcn.
