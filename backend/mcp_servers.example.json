@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Documents/notes"],
+      "internet": false,
+      "enabled": false
+    },
+    "my-http-server": {
+      "url": "http://127.0.0.1:9000/mcp",
+      "internet": true,
+      "enabled": false
+    }
+  }
+}
