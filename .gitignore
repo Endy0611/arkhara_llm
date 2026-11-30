@@ -1,0 +1,46 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Local data (PDFs, SQLite, ChromaDB)
+storage/
+backend/storage/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.pnpm-store/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# MCP server config can hold tokens in "env"
+backend/mcp_servers.json
+
+# Live smoke-test data (backend/scripts/smoke_live.py)
+backend/storage-smoke/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/

@@ -1,0 +1,36 @@
+# អក្ខរា: frontend + backend. Ollama runs on the HOST (GPU access, installed models).
+# Start Ollama and pull the models first:  ollama pull qwen3:8b && ollama pull embeddinggemma
+services:
+  backend:
+    build: ./backend
+    environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3:8b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-embeddinggemma}
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-3000}
+    # Container localhost is not the host. Docker Desktop provides host.docker.internal;
+    # this mapping makes the same name work on Linux.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - docuchat-storage:/app/storage
+      # Optional MCP servers (decision D-19). Their commands must exist inside the container (no npx here).
+      # - ./backend/mcp_servers.json:/app/mcp_servers.json:ro
+    # Loopback only (unauthenticated local API). Published for Swagger (/docs is disabled when APP_ENV=production; set APP_ENV=development to enable).
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    environment:
+      API_BASE_URL: http://backend:8000/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    restart: unless-stopped
+
+volumes:
+  docuchat-storage:
