@@ -10,7 +10,8 @@ import { I18nProvider } from "@/lib/i18n";
 
 function ThemedToaster() {
   const { resolvedTheme } = useTheme();
-  return <Toaster position="bottom-right" theme={resolvedTheme === "light" ? "light" : "dark"} />;
+  // Top right, below the 56px top bar so toasts never cover its theme and language buttons.
+  return <Toaster position="top-right" offset={{ top: 64, right: 16 }} theme={resolvedTheme === "light" ? "light" : "dark"} />;
 }
 
 export function Providers({ children }: { children: ReactNode }) {
