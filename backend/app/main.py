@@ -1,31 +1,44 @@
 """FastAPI application factory. Schema comes from Alembic only; no create_all (RL-25)."""
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.types import Scope
 
 from app.config.database import build_engine, build_session_factory
 from app.config.logging import configure_logging, get_logger
-from app.config.middleware import RequestContextMiddleware, RequestGuardMiddleware
+from app.config.middleware import (
+    PublicCorsMiddleware,
+    PublicHostGate,
+    RequestContextMiddleware,
+    RequestGuardMiddleware,
+    ScopedCORSMiddleware,
+)
 from app.config.settings import APP_VERSION, Settings, get_settings
 from app.controller import (
+    bot_controller,
     chat_controller,
     conversation_controller,
     document_controller,
+    public_controller,
     retrieval_controller,
     system_controller,
     tools_controller,
 )
 from app.exception.handlers import register_exception_handlers
+from app.repository.bot_repository import BotRepository
 from app.service.chat_service import GenerationRegistry
 from app.service.document_processor import DocumentProcessor
 from app.service.file_storage_service import FileStorageService
 from app.service.mcp_client_service import McpManager
 from app.service.ollama_service import OllamaService
+from app.service.rate_limiter import PublicLimiter
 from app.service.recovery_service import ensure_storage_dirs, recover_interrupted_work
+from app.service.retention_service import RetentionService
 from app.service.vector_store_service import VectorStoreService
 
 logger = get_logger(__name__)
@@ -57,14 +70,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             sessions, storage, vector_store, config.max_concurrent_processing
         )
         app.state.generation_registry = GenerationRegistry()
+        app.state.public_limiter = PublicLimiter(
+            per_visitor_per_minute=config.public_rate_limit_per_minute,
+            per_ip_per_minute=config.public_ip_rate_limit_per_minute,
+            daily_cap=config.public_daily_message_cap,
+            max_concurrent=config.public_max_concurrent_generations,
+            lease_timeout_seconds=config.ollama_timeout_seconds * 2 + 60,
+        )
         mcp = McpManager(config.mcp_config_file)
         app.state.mcp_manager = mcp
         await recover_interrupted_work(sessions)
         await mcp.start()
+        retention = asyncio.create_task(
+            RetentionService(sessions, config.bot_conversation_retention_days).run_forever()
+        )
         logger.info("startup_complete", app_env=config.app_env, version=APP_VERSION)
         try:
             yield
         finally:
+            retention.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await retention
             await mcp.close()
             await engine.dispose()
 
@@ -79,21 +105,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if docs_enabled else None,
     )
     register_exception_handlers(app)
+
+    async def public_bot_origins(scope: Scope, bot_id: str) -> list[str] | None:
+        async with scope["app"].state.session_factory() as session:
+            bot = await BotRepository(session).get(bot_id)
+        return None if bot is None else list(bot.allowed_origins)
+
+    # Request order (outermost first): context, trusted host, public host gate, guard, per-bot CORS, Studio CORS.
     app.add_middleware(
-        CORSMiddleware,
+        ScopedCORSMiddleware,
         allow_origins=config.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(PublicCorsMiddleware, origins_for=public_bot_origins)
     app.add_middleware(
         RequestGuardMiddleware,
         allowed_origins=config.cors_origins,
         max_body_bytes=config.max_upload_bytes * config.max_upload_files + MULTIPART_OVERHEAD_BYTES,
     )
-    # Blocks DNS-rebinding style access: only expected Host headers are served.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.allowed_hosts)
+    app.add_middleware(PublicHostGate, public_host=config.public_host)
+    # Blocks DNS-rebinding style access: only expected Host headers are served. The public host is always allowed.
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=[*config.allowed_hosts, *([config.public_host] if config.public_host else [])],
+    )
     app.add_middleware(RequestContextMiddleware)
 
     app.include_router(system_controller.health_router)
@@ -106,6 +144,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tools_controller,
     ):
         app.include_router(module.router, prefix=config.api_prefix)
+    app.include_router(bot_controller.router, prefix=config.api_prefix)
+    app.include_router(public_controller.router)
     return app
 
 

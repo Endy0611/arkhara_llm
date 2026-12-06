@@ -40,7 +40,9 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=exc.status_code,
             request_id=getattr(request.state, "request_id", None),
         )
-        return JSONResponse(error_body(exc.code, exc.message, exc.details), status_code=exc.status_code)
+        return JSONResponse(
+            error_body(exc.code, exc.message, exc.details), status_code=exc.status_code, headers=exc.headers
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:

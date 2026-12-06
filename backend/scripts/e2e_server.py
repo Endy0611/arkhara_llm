@@ -9,6 +9,7 @@ Environment:
     E2E_STORAGE_DIR       required; sqlite, chroma and uploads live inside it
     E2E_PORT              default 8011
     E2E_FRONTEND_ORIGIN   default http://localhost:3100 (the origin allowed by CORS and the origin guard)
+    E2E_PUBLIC_BASE_URL   default http://127.0.0.1:8011 (PUBLIC_BASE_URL: makes the Studio embed snippet available)
 """
 
 import os
@@ -30,9 +31,12 @@ from tests.conftest import FakeOllama, run_migrations  # noqa: E402
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8011
 DEFAULT_FRONTEND_ORIGIN = "http://localhost:3100"
+DEFAULT_PUBLIC_BASE_URL = "http://127.0.0.1:8011"
 
 
-def build_e2e_settings(storage_dir: Path, frontend_origin: str) -> Settings:
+def build_e2e_settings(
+    storage_dir: Path, frontend_origin: str, public_base_url: str = DEFAULT_PUBLIC_BASE_URL
+) -> Settings:
     hosts = ["localhost", "127.0.0.1", "[::1]"]
     frontend_host = urlparse(frontend_origin).hostname
     if frontend_host and frontend_host not in hosts:
@@ -49,6 +53,7 @@ def build_e2e_settings(storage_dir: Path, frontend_origin: str) -> Settings:
         ollama_embedding_model="embeddinggemma",
         cors_origins=frontend_origin,
         allowed_hosts=",".join(hosts),
+        public_base_url=public_base_url,
     )  # type: ignore[arg-type]
 
 
@@ -60,8 +65,9 @@ def main() -> None:
     storage_dir.mkdir(parents=True, exist_ok=True)
     port = int(os.environ.get("E2E_PORT", DEFAULT_PORT))
     origin = os.environ.get("E2E_FRONTEND_ORIGIN", DEFAULT_FRONTEND_ORIGIN)
+    public_base_url = os.environ.get("E2E_PUBLIC_BASE_URL", DEFAULT_PUBLIC_BASE_URL)
 
-    settings = build_e2e_settings(storage_dir, origin)
+    settings = build_e2e_settings(storage_dir, origin, public_base_url)
     run_migrations(settings)
     fake = FakeOllama()
     fake.tool_capable = False

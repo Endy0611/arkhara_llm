@@ -14,6 +14,7 @@ from app.config.limits import MAX_TOP_K_LIMIT, TEMPERATURE_MAX, TEMPERATURE_MIN
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 SQLITE_URL_PREFIX = "sqlite+aiosqlite:///"
 _ORIGIN = re.compile(r"^https?://[A-Za-z0-9.\-]+(:\d{1,5})?$")
+_HOSTNAME = re.compile(r"^[a-z0-9]([a-z0-9.\-]*[a-z0-9])?$")
 
 
 def _read_version() -> str:
@@ -95,6 +96,20 @@ class Settings(BaseSettings):
     # MCP servers (Claude Desktop format). Only someone with access to this file can add servers.
     mcp_config_path: str = "./mcp_servers.json"
 
+    # RAG Studio public bots (decision D-30). See docs/rag-studio.md section 5.
+    # Public origin used to build the embed snippet, e.g. https://bots.example.com (no path).
+    public_base_url: str | None = None
+    # Host name of the public site. Requests to this Host can reach only /public/* and /health.
+    public_host: str | None = None
+    # Take the client IP from the first X-Forwarded-For hop. Only enable behind a proxy you control.
+    trust_proxy_headers: bool = False
+    public_rate_limit_per_minute: int = Field(default=10, ge=1)
+    public_ip_rate_limit_per_minute: int = Field(default=30, ge=1)
+    public_daily_message_cap: int = Field(default=500, ge=1)
+    public_max_concurrent_generations: int = Field(default=2, ge=1)
+    # Visitor conversations older than this are deleted (0 keeps everything).
+    bot_conversation_retention_days: int = Field(default=30, ge=0)
+
     @property
     def mcp_config_file(self) -> Path:
         return _resolve(self.mcp_config_path)
@@ -107,6 +122,34 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             value = value.strip().lower()
             return {"1": "true", "0": "false", "yes": "true", "no": "false"}.get(value, value)
+        return value
+
+    @field_validator("public_base_url", "public_host", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+    @field_validator("public_base_url")
+    @classmethod
+    def _public_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.rstrip("/")
+        if not _ORIGIN.match(value):
+            raise ValueError("public_base_url must be an http(s)://host[:port] URL without a path")
+        return value
+
+    @field_validator("public_host")
+    @classmethod
+    def _public_host(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.lower()
+        if not _HOSTNAME.match(value):
+            raise ValueError("public_host must be a bare host name such as bots.example.com (no scheme, port or path)")
         return value
 
     @field_validator("allowed_hosts", mode="before")

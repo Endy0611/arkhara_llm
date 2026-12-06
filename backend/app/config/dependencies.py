@@ -7,6 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config.settings import Settings
 from app.service.backup_service import BackupService
+from app.service.bot_chat_service import BotChatService
+from app.service.bot_key_service import BotKeyService
+from app.service.bot_service import BotService
 from app.service.chat_service import ChatService, GenerationRegistry
 from app.service.conversation_service import ConversationService
 from app.service.document_processor import DocumentProcessor
@@ -15,6 +18,7 @@ from app.service.embedding_service import EmbeddingService
 from app.service.file_storage_service import FileStorageService
 from app.service.mcp_client_service import McpManager
 from app.service.ollama_service import OllamaService
+from app.service.rate_limiter import PublicLimiter
 from app.service.retrieval_service import RetrievalService
 from app.service.settings_service import SettingsService
 from app.service.system_service import SystemService
@@ -130,3 +134,28 @@ def get_chat_service(
         registry,
         tools,
     )
+
+
+ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
+
+
+def get_public_limiter(request: Request) -> PublicLimiter:
+    return request.app.state.public_limiter
+
+
+def get_bot_service(sessions: SessionsDep, config: ConfigDep, ollama: OllamaDep) -> BotService:
+    return BotService(sessions, config, ollama)
+
+
+def get_bot_key_service(sessions: SessionsDep) -> BotKeyService:
+    return BotKeyService(sessions)
+
+
+def get_bot_chat_service(
+    sessions: SessionsDep,
+    config: ConfigDep,
+    chat: ChatServiceDep,
+    keys: Annotated[BotKeyService, Depends(get_bot_key_service)],
+    limiter: Annotated[PublicLimiter, Depends(get_public_limiter)],
+) -> BotChatService:
+    return BotChatService(sessions, config, chat, keys, limiter)

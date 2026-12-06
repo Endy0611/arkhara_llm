@@ -8,9 +8,11 @@ class AppError(Exception):
     status_code = 500
     message = "An unexpected error occurred."
 
-    def __init__(self, message: str | None = None, details: Any = None) -> None:
+    def __init__(self, message: str | None = None, details: Any = None, headers: dict[str, str] | None = None) -> None:
         self.message = message or type(self).message
         self.details = details
+        # Extra response headers, for example Retry-After.
+        self.headers = headers
         super().__init__(self.message)
 
 
@@ -88,3 +90,43 @@ class InvalidConfigurationError(AppError):
 
 class StorageError(AppError):
     code, status_code, message = "STORAGE_ERROR", 500, "A local storage operation failed."
+
+
+class NotFoundError(AppError):
+    code, status_code, message = "NOT_FOUND", 404, "Resource not found."
+
+
+class PayloadTooLargeError(AppError):
+    code, status_code, message = "REQUEST_TOO_LARGE", 413, "The request body is too large."
+
+
+class BotNotFoundError(AppError):
+    code, status_code, message = "BOT_NOT_FOUND", 404, "Bot not found."
+
+
+class BotNotReadyError(AppError):
+    code, status_code, message = "BOT_NOT_READY", 422, "The bot is not ready to be published."
+
+
+class InvalidOriginError(AppError):
+    code, status_code, message = "INVALID_ORIGIN", 422, "The website address is not valid."
+
+
+class InvalidBotKeyError(AppError):
+    code, status_code, message = "INVALID_BOT_KEY", 401, "The bot key is missing or not valid."
+
+
+class BotUnavailableError(AppError):
+    code, status_code, message = "BOT_UNAVAILABLE", 403, "This bot is not available right now."
+
+
+class ForbiddenOriginError(AppError):
+    code, status_code, message = "FORBIDDEN_ORIGIN", 403, "Requests from this origin are not allowed."
+
+
+class RateLimitedError(AppError):
+    code, status_code, message = "RATE_LIMITED", 429, "Too many requests. Please wait a moment and try again."
+
+
+class BotBusyError(AppError):
+    code, status_code, message = "BOT_BUSY", 503, "The assistant is busy right now. Please try again shortly."

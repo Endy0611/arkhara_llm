@@ -114,6 +114,8 @@ class PreparedGeneration:
     tools_active: bool = False
     internet_enabled: bool = False
     tools_notice: str | None = None
+    # Fixed reply when nothing was retrieved (a bot with no documents). None = the generic NO_RESULTS_ANSWER.
+    no_results_answer: str | None = None
 
 
 @dataclass(frozen=True)
@@ -168,47 +170,15 @@ class ChatService:
             request.document_scope, requested, self._config.ollama_embedding_model, allow_empty=tool_state.active
         )
         top_k = request.top_k or effective.top_k
-        now = utc_now()
-        user_id, assistant_id = str(uuid.uuid4()), str(uuid.uuid4())
-        async with self._sessions() as session:
-            conversation = await ConversationRepository(session).get(conversation_id)
-            if conversation is None:
-                raise ConversationNotFoundError()
-            repo = MessageRepository(session)
-            await repo.add(
-                Message(
-                    id=user_id,
-                    conversation_id=conversation_id,
-                    role=ROLE_USER,
-                    content=request.question,
-                    status=MSG_COMPLETE,
-                    created_at=now,
-                    updated_at=now,
-                )
-            )
-            await session.flush()
-            await repo.add(
-                Message(
-                    id=assistant_id,
-                    conversation_id=conversation_id,
-                    role=ROLE_ASSISTANT,
-                    content="",
-                    status=MSG_GENERATING,
-                    model_name=effective.chat_model,
-                    temperature=effective.temperature,
-                    parent_message_id=user_id,
-                    document_scope=request.document_scope,
-                    document_ids=json.dumps(requested),
-                    top_k=top_k,
-                    embedding_model=self._config.ollama_embedding_model,
-                    created_at=now,
-                    updated_at=now,
-                )
-            )
-            if conversation.title == DEFAULT_CONVERSATION_TITLE:
-                conversation.title = title_from_question(request.question)
-            conversation.updated_at = now
-            await session.commit()
+        user_id, assistant_id = await self._persist_turn(
+            conversation_id,
+            request.question,
+            request.document_scope,
+            requested,
+            top_k,
+            effective.chat_model,
+            effective.temperature,
+        )
         return PreparedGeneration(
             conversation_id=conversation_id,
             user_message_id=user_id,
@@ -225,6 +195,98 @@ class ChatService:
             tools_active=tool_state.active,
             internet_enabled=tool_state.internet,
             tools_notice=tool_state.notice,
+        )
+
+    async def _persist_turn(
+        self,
+        conversation_id: str,
+        question: str,
+        scope: Scope,
+        requested: list[str],
+        top_k: int,
+        chat_model: str,
+        temperature: float,
+    ) -> tuple[str, str]:
+        """Store the question and an empty GENERATING answer. Returns (user message id, answer message id)."""
+        now = utc_now()
+        user_id, assistant_id = str(uuid.uuid4()), str(uuid.uuid4())
+        async with self._sessions() as session:
+            conversation = await ConversationRepository(session).get(conversation_id)
+            if conversation is None:
+                raise ConversationNotFoundError()
+            repo = MessageRepository(session)
+            await repo.add(
+                Message(
+                    id=user_id,
+                    conversation_id=conversation_id,
+                    role=ROLE_USER,
+                    content=question,
+                    status=MSG_COMPLETE,
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+            await session.flush()
+            await repo.add(
+                Message(
+                    id=assistant_id,
+                    conversation_id=conversation_id,
+                    role=ROLE_ASSISTANT,
+                    content="",
+                    status=MSG_GENERATING,
+                    model_name=chat_model,
+                    temperature=temperature,
+                    parent_message_id=user_id,
+                    document_scope=scope,
+                    document_ids=json.dumps(requested),
+                    top_k=top_k,
+                    embedding_model=self._config.ollama_embedding_model,
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+            if conversation.title == DEFAULT_CONVERSATION_TITLE:
+                conversation.title = title_from_question(question)
+            conversation.updated_at = now
+            await session.commit()
+        return user_id, assistant_id
+
+    async def prepare_scoped(
+        self,
+        conversation_id: str,
+        question: str,
+        *,
+        search_ids: list[str],
+        top_k: int,
+        chat_model: str | None,
+        temperature: float,
+        system_prompt: str,
+        no_results_answer: str | None = None,
+    ) -> PreparedGeneration:
+        """A question against a fixed document set with no tools (used by RAG Studio bots).
+
+        `chat_model` None falls back to the global model; `top_k` is capped at MAX_TOP_K.
+        """
+        effective = await self._settings.get_effective()
+        chat_model = chat_model or effective.chat_model
+        top_k = min(top_k, self._config.max_top_k)
+        user_id, assistant_id = await self._persist_turn(
+            conversation_id, question, "selected", search_ids, top_k, chat_model, temperature
+        )
+        return PreparedGeneration(
+            conversation_id=conversation_id,
+            user_message_id=user_id,
+            assistant_message_id=assistant_id,
+            question=question,
+            scope="selected",
+            requested_ids=search_ids,
+            search_ids=search_ids,
+            top_k=top_k,
+            chat_model=chat_model,
+            temperature=temperature,
+            system_prompt=system_prompt,
+            max_context_characters=effective.max_context_characters,
+            no_results_answer=no_results_answer,
         )
 
     async def prepare_regenerate(self, message_id: str) -> PreparedGeneration:
@@ -317,12 +379,13 @@ class ChatService:
                 },
             )
             if not sources and not specs:
-                parts.append(NO_RESULTS_ANSWER)
-                yield sse_event("token", {"content": NO_RESULTS_ANSWER})
-                await self._finish(p.assistant_message_id, NO_RESULTS_ANSWER, MSG_COMPLETE, None, set())
+                answer = p.no_results_answer or NO_RESULTS_ANSWER
+                parts.append(answer)
+                yield sse_event("token", {"content": answer})
+                await self._finish(p.assistant_message_id, answer, MSG_COMPLETE, None, set())
                 finished = True
                 yield sse_event("sources", {"items": []})
-                yield sse_event("done", {"status": MSG_COMPLETE, "content": NO_RESULTS_ANSWER, "invalid_citations": []})
+                yield sse_event("done", {"status": MSG_COMPLETE, "content": answer, "invalid_citations": []})
                 return
 
             messages = build_messages(p.system_prompt, context.text, p.question, tools=bool(specs), history=history)
