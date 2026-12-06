@@ -1,0 +1,22 @@
+﻿{
+  "name": "akkhara-hero-frames",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline renderer for the Akkhara landing page hero frame sequence (Three.js + headless Chromium).",
+  "scripts": {
+    "build:scene": "node scripts/build-scene.mjs",
+    "typecheck": "tsc --noEmit",
+    "render": "node scripts/render.mjs",
+    "render:preview": "node scripts/render.mjs --preview",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "esbuild": "0.24.2",
+    "playwright": "1.56.1",
+    "sharp": "0.33.5",
+    "three": "0.170.0",
+    "typescript": "5.7.3"
+  }
+}

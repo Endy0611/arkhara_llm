@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "sets": {
+    "desktop": {
+      "count": 180,
+      "width": 1600,
+      "height": 900,
+      "pattern": "/frames/hero/desktop/frame-%04d.webp"
+    },
+    "mobile": {
+      "count": 120,
+      "width": 720,
+      "height": 1280,
+      "pattern": "/frames/hero/mobile/frame-%04d.webp"
+    }
+  },
+  "chapters": [
+    {
+      "id": "hero",
+      "from": 0,
+      "to": 0.12
+    },
+    {
+      "id": "ingest",
+      "from": 0.12,
+      "to": 0.32
+    },
+    {
+      "id": "chunk",
+      "from": 0.32,
+      "to": 0.52
+    },
+    {
+      "id": "retrieve",
+      "from": 0.52,
+      "to": 0.72
+    },
+    {
+      "id": "answer",
+      "from": 0.72,
+      "to": 0.88
+    },
+    {
+      "id": "publish",
+      "from": 0.88,
+      "to": 1
+    }
+  ]
+}
