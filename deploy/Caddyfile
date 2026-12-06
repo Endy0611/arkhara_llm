@@ -1,0 +1,41 @@
+# Caddy gets and renews the HTTPS certificates by itself (Let's Encrypt). Both names must point at this server in DNS.
+{
+	email {$ACME_EMAIL}
+}
+
+# Admin: the Studio and everything else. Locked behind a password at the proxy, so the app needs no login code of its own.
+{$ADMIN_HOST} {
+	encode zstd gzip
+	basic_auth {
+		{$ADMIN_USER} {$ADMIN_PASSWORD_HASH}
+	}
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy frontend:3000 {
+		# Streamed answers must not be buffered.
+		flush_interval -1
+	}
+}
+
+# Public: only what a customer's website needs. Everything else is a 404 here, and the backend enforces the same rule
+# itself (PUBLIC_HOST), so a mistake in this file cannot expose the admin API.
+{$PUBLIC_HOST} {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	@public path /public/* /health
+	handle @public {
+		reverse_proxy backend:8000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

@@ -4,12 +4,13 @@
 
 ```bash
 cd backend
-uv run pytest -q            # 276 tests (unit + integration)
+uv run pytest -q            # 434 tests (unit + integration)
 uv run ruff check . && uv run ruff format --check .
 
 cd frontend
-pnpm test                   # Vitest, 85 tests
-pnpm e2e                    # Playwright, 2 journeys (needs uv and `pnpm exec playwright install chromium` once)
+pnpm test                   # Vitest, 239 tests
+pnpm --dir ../widget test   # Vitest, 172 tests (the embeddable widget)
+pnpm e2e                    # Playwright, 3 journeys (incl. Studio -> published bot -> widget on another website) (needs uv and `pnpm exec playwright install chromium` once)
 pnpm lint
 pnpm typecheck              # next typegen + tsc --noEmit
 pnpm build
@@ -74,9 +75,10 @@ The spec-to-test mapping is in `docs/spec/foundation/spec.md`.
 
 | Check | Result |
 |---|---|
-| Backend `pytest` | 276 passed (tools, MCP, hybrid search, history, Khmer chunking, page images, export, backup) |
+| Backend `pytest` | 434 passed (adds bots, keys, origins, public gateway, rate limits, retention, migration 0004) |
 | Backend `ruff check` and `ruff format --check` | Clean |
-| Frontend `vitest` | 85 passed |
+| Frontend `vitest` | 239 passed |
+| Widget `vitest` | 172 passed; bundle 30.9 KB (11.5 KB gzip, limit 40 KB gzip); no unsafe DOM/eval APIs in source or bundle |
 | End-to-end `pnpm e2e` (Chromium, fake Ollama) | 2 passed: sample PDF → indexed → question → citation → highlighted PDF page → Markdown export → Khmer switch; backup zip |
 | `pnpm lint` and `tsc` | Clean |
 | `pnpm build` | Succeeded |

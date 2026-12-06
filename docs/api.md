@@ -137,3 +137,20 @@ When tools are active, the chat stream adds these:
 - Stored messages carry the same list in `tool_calls`.
 
 Built-in tools: `calculator`, `current_datetime`, `list_documents` (local); `get_news`, `fetch_web_page` (internet, off by default). MCP tools are named `mcp_<server>__<tool>`.
+
+## Bots and the public API (RAG Studio, decision D-30)
+
+The complete contract (every field, limit and check order) is in [rag-studio.md](rag-studio.md). Summary:
+
+**Admin** (`/api/v1`, private): `GET/POST /bots`, `GET/PUT/DELETE /bots/{id}`, `PUT /bots/{id}/documents`, `PUT /bots/{id}/origins`,
+`POST /bots/{id}/status` (`PUBLISHED` needs a READY document, an active key and an allowed website, else 422 `BOT_NOT_READY`),
+`POST /bots/{id}/keys` (the full key is returned once; at most 5 active), `DELETE /bots/{id}/keys/{key_id}`, `GET /bots/{id}/embed`,
+`GET /bots/{id}/stats`, `GET /bots/{id}/conversations` and its messages, and `POST /bots/{id}/playground/messages` (SSE).
+
+**Public** (`/public/v1`, the only part exposed to the internet): `GET /widget.js`, `GET /bots/{bot_id}/config`,
+`GET /bots/{bot_id}/history?visitor_id=` (roles are `USER` / `ASSISTANT`), `POST /bots/{bot_id}/chat` (SSE: `metadata`, `token`, optional
+`sources` with `{label (number), document_name, page_number}`, then `done` or `error`). Every call needs the `X-Bot-Key` header and an `Origin`
+on the bot's allowed list. Preflight returns 204 for an allowed origin and 403 otherwise. Body limit 8 KB; question 1–1000 characters.
+
+New error codes: `BOT_NOT_FOUND` 404, `BOT_NOT_READY` 422, `INVALID_ORIGIN` 422, `INVALID_BOT_KEY` 401, `BOT_UNAVAILABLE` 403, `FORBIDDEN_ORIGIN` 403,
+`RATE_LIMITED` 429 and `BOT_BUSY` 503 (both with `Retry-After`), `REQUEST_TOO_LARGE` 413.

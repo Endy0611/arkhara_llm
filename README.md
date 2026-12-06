@@ -25,6 +25,7 @@ Information lives in PDFs: course notes, manuals, books, papers, reports. Keywor
 - **See the source.** Click a citation, open the Retrieval Inspector, and press "View page" to see the real PDF page with the cited passage highlighted.
 - **First-run checklist.** The dashboard checks Ollama and the models, shows the exact install commands, and can add a sample PDF so you can try it in a minute.
 - **Chat with one document, export and backup.** A button on each document starts a chat scoped to it. Export a conversation as Markdown, and download a backup zip (database and PDFs) from Settings.
+- **RAG Studio: publish a bot anywhere.** Build a bot from chosen documents (prompt, look, welcome message), test it in a playground, then copy one `<script>` line onto any website to get a chat bubble that answers from that bot's documents with sources. Each bot has its own key, a list of allowed websites, rate limits and a kill switch. Runs on a server with HTTPS: see [docs/deployment.md](docs/deployment.md) and [docs/rag-studio.md](docs/rag-studio.md).
 - **English / ខ្មែរ interface.** Switch with the language button in the top bar. Your choice is remembered in this browser. Error messages and the deeper settings fields are still English.
 - **Modern UI.**
   - Light and dark themes in gray, light blue and light orange.

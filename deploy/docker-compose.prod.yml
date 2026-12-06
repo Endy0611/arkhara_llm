@@ -1,0 +1,97 @@
+# អក្ខរា production stack (RAG Studio on a server). See docs/deployment.md.
+#
+#   cd deploy
+#   cp .env.prod.example .env      # then fill it in (never commit it)
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Only Caddy publishes ports (80 and 443). The backend and the frontend are reachable only inside the compose network.
+name: akkhara
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ADMIN_HOST: ${ADMIN_HOST:?set ADMIN_HOST, for example studio.example.com}
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST, for example bots.example.com}
+      ADMIN_USER: ${ADMIN_USER:?set ADMIN_USER}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?set ADMIN_PASSWORD_HASH (bcrypt, every $ doubled to $$)}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      # Admin host, public host and the internal name the frontend uses. Anything else gets a plain 400.
+      ALLOWED_HOSTS: backend,${ADMIN_HOST},${PUBLIC_HOST}
+      CORS_ORIGINS: https://${ADMIN_HOST}
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      PUBLIC_BASE_URL: https://${PUBLIC_HOST}
+      # Caddy is the only thing in front of the backend, so its X-Forwarded-For can be trusted for rate limits.
+      TRUST_PROXY_HEADERS: "true"
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3:4b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-embeddinggemma}
+      PUBLIC_RATE_LIMIT_PER_MINUTE: ${PUBLIC_RATE_LIMIT_PER_MINUTE:-10}
+      PUBLIC_IP_RATE_LIMIT_PER_MINUTE: ${PUBLIC_IP_RATE_LIMIT_PER_MINUTE:-30}
+      PUBLIC_DAILY_MESSAGE_CAP: ${PUBLIC_DAILY_MESSAGE_CAP:-500}
+      PUBLIC_MAX_CONCURRENT_GENERATIONS: ${PUBLIC_MAX_CONCURRENT_GENERATIONS:-2}
+      BOT_CONVERSATION_RETENTION_DAYS: ${BOT_CONVERSATION_RETENTION_DAYS:-30}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - akkhara-storage:/app/storage
+    expose:
+      - "8000"
+
+  frontend:
+    build: ../frontend
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://backend:8000/api/v1
+      # Lets Next.js accept server actions that arrive through the proxy under the admin name.
+      ADMIN_HOST: ${ADMIN_HOST}
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "3000"
+
+  # Optional: run Ollama in the stack. `docker compose -f docker-compose.prod.yml --profile ollama up -d`
+  # and set OLLAMA_BASE_URL=http://ollama:11434. For an NVIDIA GPU, uncomment the deploy block below
+  # (needs the NVIDIA Container Toolkit on the server).
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    expose:
+      - "11434"
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  akkhara-storage:
+  caddy-data:
+  caddy-config:
+  ollama-models:
