@@ -157,3 +157,21 @@ describe("useChatStream", () => {
     expect(result.current.state).toMatchObject({ status: "done", regeneratingId: "m1", content: "new" });
   });
 });
+
+describe("useChatStream.post (Studio playground)", () => {
+  it("posts a JSON body to any route and keeps the conversation id from the metadata event", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      sseResponse([
+        frame("metadata", { message_id: "m1", user_message_id: "u1", conversation_id: "conv-9", retrieval_count: 0, model: "q" }),
+        frame("done", { status: "COMPLETE", content: "ok", invalid_citations: [] }),
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useChatStream());
+    await act(() => result.current.post("/api/bots/b1/playground", { question: "Hi" }));
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/bots/b1/playground");
+    expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe("POST");
+    expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({ question: "Hi" });
+    expect(result.current.state).toMatchObject({ status: "done", conversationId: "conv-9", messageId: "m1" });
+  });
+});

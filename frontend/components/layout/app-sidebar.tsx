@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, LayoutDashboard, Loader2, Plus, Settings } from "lucide-react";
+import { Blocks, FileText, LayoutDashboard, Loader2, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -23,9 +23,10 @@ import {
 import { useNewChat } from "@/hooks/use-new-chat";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
-export const NAV_ITEMS: { href: "/" | "/documents" | "/settings"; label: MessageKey; icon: typeof FileText }[] = [
+export const NAV_ITEMS: { href: "/" | "/documents" | "/studio" | "/settings"; label: MessageKey; icon: typeof FileText }[] = [
   { href: "/", label: "nav.dashboard", icon: LayoutDashboard },
   { href: "/documents", label: "nav.documents", icon: FileText },
+  { href: "/studio", label: "nav.studio", icon: Blocks },
   { href: "/settings", label: "nav.settings", icon: Settings },
 ];
 

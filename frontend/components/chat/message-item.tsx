@@ -32,10 +32,19 @@ interface Props {
   streaming?: boolean;
   disableActions?: boolean;
   onRegenerate?: (id: string) => void;
+  /** Hide the Regenerate button (the Studio playground has no regenerate route). */
+  hideRegenerate?: boolean;
   onInspect?: (id: string, label?: number) => void;
 }
 
-export function MessageItem({ message, streaming = false, disableActions = false, onRegenerate, onInspect }: Props) {
+export function MessageItem({
+  message,
+  streaming = false,
+  disableActions = false,
+  onRegenerate,
+  hideRegenerate = false,
+  onInspect,
+}: Props) {
   const { t } = useI18n();
   if (message.role === "USER") {
     return (
@@ -101,9 +110,11 @@ export function MessageItem({ message, streaming = false, disableActions = false
         {!streaming && id ? (
           <div className="flex flex-wrap items-center gap-1">
             {message.content ? <CopyButton text={message.content} label={t("chat.copy")} toastTitle="Answer copied" /> : null}
-            <Button variant="ghost" size="sm" onClick={() => onRegenerate?.(id)} disabled={disableActions}>
-              <RefreshCw aria-hidden /> {t("chat.regenerate")}
-            </Button>
+            {hideRegenerate ? null : (
+              <Button variant="ghost" size="sm" onClick={() => onRegenerate?.(id)} disabled={disableActions}>
+                <RefreshCw aria-hidden /> {t("chat.regenerate")}
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={() => onInspect?.(id)}>
               <ScanSearch aria-hidden /> {t("chat.inspect")}
             </Button>

@@ -12,6 +12,8 @@ describe("AppTopbar", () => {
     expect(pageTitle("/documents")).toBe("Documents");
     expect(pageTitle("/documents/123")).toBe("Document");
     expect(pageTitle("/chat/1")).toBe("Chat");
+    expect(pageTitle("/studio")).toBe("Studio");
+    expect(pageTitle("/studio/123")).toBe("Bot");
     expect(pageTitle("/settings")).toBe("Settings");
   });
 

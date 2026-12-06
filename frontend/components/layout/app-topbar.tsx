@@ -15,6 +15,8 @@ const TITLES: [prefix: string, key: MessageKey][] = [
   ["/documents/", "nav.document"],
   ["/documents", "nav.documents"],
   ["/chat", "nav.chat"],
+  ["/studio/", "nav.bot"],
+  ["/studio", "nav.studio"],
   ["/settings", "nav.settings"],
 ];
 

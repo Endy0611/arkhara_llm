@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: SERVER_ACTION_BODY_LIMIT,
+      // Behind the production proxy the browser talks to the admin host name (docs/deployment.md).
+      ...(process.env.ADMIN_HOST ? { allowedOrigins: [process.env.ADMIN_HOST] } : {}),
     },
   },
   turbopack: {

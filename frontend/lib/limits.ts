@@ -11,4 +11,18 @@ export const LIMITS = {
   searchMax: 200,
   uploadMaxFiles: 5,
   uploadMaxMb: 20,
+  /** Mirrors the bot limits in docs/rag-studio.md section 3. */
+  bot: {
+    nameMax: 80,
+    descriptionMax: 500,
+    welcomeMax: 300,
+    suggestedQuestions: 4,
+    suggestedQuestionMax: 120,
+    themeTitleMax: 40,
+    launcherLabelMax: 30,
+    originsMax: 20,
+    originMax: 300,
+    documentsMax: 100,
+    activeKeysMax: 5,
+  },
 } as const;

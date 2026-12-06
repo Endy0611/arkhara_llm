@@ -41,6 +41,13 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      // A pretend customer website on 3200 (allowed origin) and 3201 (not allowed) for the widget journey.
+      command: "node e2e/host-server.mjs",
+      url: "http://localhost:3200",
+      timeout: 30_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       command: `pnpm build && pnpm start --port ${FRONTEND_PORT}`,
       url: `http://localhost:${FRONTEND_PORT}`,
       env: { API_BASE_URL: `http://127.0.0.1:${BACKEND_PORT}/api/v1` },

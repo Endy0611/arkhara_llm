@@ -38,4 +38,11 @@ export const queryKeys = {
   conversation: (id: string) => ["conversations", "detail", id] as const,
   messages: (id: string) => ["conversations", "messages", id] as const,
   retrieval: (messageId: string) => ["retrieval", messageId] as const,
+  botsAll: ["bots"] as const,
+  botsList: ["bots", "list"] as const,
+  bot: (id: string) => ["bots", "detail", id] as const,
+  botEmbed: (id: string) => ["bots", "embed", id] as const,
+  botStats: (id: string, days: number) => ["bots", "stats", id, days] as const,
+  botConversations: (id: string, page: number) => ["bots", "conversations", id, page] as const,
+  botMessages: (id: string, conversationId: string) => ["bots", "messages", id, conversationId] as const,
 };

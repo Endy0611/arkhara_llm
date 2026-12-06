@@ -19,7 +19,7 @@ vi.mock("@/actions/conversation.action", () => ({
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { renderWithProviders } from "@/test/utils";
 
-const EXISTING_ROUTES = ["/", "/documents", "/settings", "/chat/c1"];
+const EXISTING_ROUTES = ["/", "/documents", "/studio", "/settings", "/chat/c1"];
 
 describe("AppSidebar (FR-18, RL-36)", () => {
   it("links only to existing routes", async () => {
@@ -33,7 +33,7 @@ describe("AppSidebar (FR-18, RL-36)", () => {
   it("has New Chat, navigation, history and the status indicator", async () => {
     renderWithProviders(<AppSidebar />, { sidebar: true });
     expect(screen.getByRole("button", { name: /new chat/i })).toBeInTheDocument();
-    for (const label of ["Dashboard", "Documents", "Settings"]) {
+    for (const label of ["Dashboard", "Documents", "Studio", "Settings"]) {
       expect(screen.getByRole("link", { name: new RegExp(label) })).toBeInTheDocument();
     }
     expect(await screen.findByText("Backend unreachable")).toBeInTheDocument();

@@ -13,6 +13,8 @@ export interface ChatStreamState {
   status: StreamStatus;
   /** Assistant message id from the `metadata` event. */
   messageId: string | null;
+  /** Conversation id from the `metadata` event (the playground creates its conversation on the first question). */
+  conversationId: string | null;
   /** Set when regenerating an existing answer. */
   regeneratingId: string | null;
   content: string;
@@ -27,6 +29,7 @@ export interface ChatStreamState {
 const INITIAL: ChatStreamState = {
   status: "idle",
   messageId: null,
+  conversationId: null,
   regeneratingId: null,
   content: "",
   sources: [],
@@ -92,6 +95,7 @@ export function useChatStream({ onFinished }: Options = {}) {
               case "metadata":
                 update({
                   messageId: frame.data.message_id,
+                  conversationId: frame.data.conversation_id ?? null,
                   retrievalCount: frame.data.retrieval_count,
                   toolsNotice: frame.data.tools_notice ?? null,
                 });
@@ -154,14 +158,17 @@ export function useChatStream({ onFinished }: Options = {}) {
     [update],
   );
 
+  /** POST a JSON body to any route handler that answers with the chat SSE events (e.g. the Studio playground). */
+  const post = useCallback(
+    (url: string, body: unknown) =>
+      consume(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, null),
+    [consume],
+  );
+
   const ask = useCallback(
     (conversationId: string, body: AskQuestionBody) =>
-      consume(
-        `/api/chat/${encodeURIComponent(conversationId)}/stream`,
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
-        null,
-      ),
-    [consume],
+      post(`/api/chat/${encodeURIComponent(conversationId)}/stream`, body),
+    [post],
   );
 
   const regenerate = useCallback(
@@ -190,5 +197,5 @@ export function useChatStream({ onFinished }: Options = {}) {
     setState(INITIAL);
   }, []);
 
-  return { state, ask, regenerate, stop, reset, isStreaming: state.status === "streaming" };
+  return { state, ask, post, regenerate, stop, reset, isStreaming: state.status === "streaming" };
 }

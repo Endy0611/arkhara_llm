@@ -18,6 +18,8 @@ interface ConfirmDialogProps {
   description: string;
   confirmLabel: string;
   pending?: boolean;
+  /** Button text while `pending`. Defaults to "Deleting..." for the delete dialogs. */
+  pendingLabel?: string;
   onConfirm: () => void;
 }
 
@@ -28,6 +30,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   pending = false,
+  pendingLabel = "Deleting...",
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -47,7 +50,7 @@ export function ConfirmDialog({
               onConfirm();
             }}
           >
-            {pending ? "Deleting..." : confirmLabel}
+            {pending ? pendingLabel : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

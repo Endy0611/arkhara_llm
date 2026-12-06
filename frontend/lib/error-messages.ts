@@ -27,6 +27,13 @@ const DEFAULTS: Record<string, string> = {
   VALIDATION_ERROR: "The request is invalid.",
   STORAGE_ERROR: "A local storage operation failed.",
   STREAM_INTERRUPTED: "The response stream ended unexpectedly.",
+  BOT_NOT_FOUND: "Bot not found. It may have been deleted.",
+  BOT_NOT_READY: "This bot is not ready to publish yet. Finish the items in the checklist.",
+  INVALID_ORIGIN: "That website address is not valid. Use the form https://example.com (no path, no wildcard).",
+  RATE_LIMITED: "Too many requests. Wait a moment and try again.",
+  BOT_BUSY: "The bot is busy answering other visitors. Try again in a moment.",
+  INVALID_BOT_KEY: "The bot key is not valid.",
+  BOT_UNAVAILABLE: "This bot is not published or has been disabled.",
 };
 
 export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
