@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Akkhara widget test page</title>
+  <style>
+    body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    code, pre { background: #f3f4f6; border-radius: 6px; padding: 2px 6px; }
+    pre { padding: 12px; overflow-x: auto; }
+    label { display: block; margin: .75rem 0 .25rem; font-weight: 600; }
+    input { width: 100%; padding: 8px; font: inherit; box-sizing: border-box; }
+    button { margin-top: 1rem; padding: 8px 16px; font: inherit; }
+    /* Hostile site CSS on purpose: the widget lives in a Shadow root and must not be affected. */
+    button, textarea, input, div, p, a, h2 { letter-spacing: normal; }
+    * { box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <h1>Akkhara widget test page</h1>
+  <p>A demo host page. The real snippet a customer pastes is:</p>
+  <pre>&lt;script src="https://HOST/public/v1/widget.js" data-bot="BOT_ID" data-key="pk_live_..." async&gt;&lt;/script&gt;</pre>
+
+  <h2>How to use this page</h2>
+  <ol>
+    <li>Build the widget: <code>cd widget &amp;&amp; pnpm install &amp;&amp; pnpm build</code> (writes <code>backend/app/static/widget.js</code>).</li>
+    <li>Start the backend and publish a bot in the Studio (needs a ready document, a key and an allowed website).
+      Add <code>http://localhost:5500</code> (or wherever you serve this page) to the bot's allowed websites.</li>
+    <li>Serve this folder, for example <code>cd widget/test-page &amp;&amp; python -m http.server 5500</code>, and open
+      <code>http://localhost:5500/</code>. The page must be served over http(s): a <code>file://</code> page sends no usable <code>Origin</code>.</li>
+    <li>Fill in the form below. It injects the same script tag a customer would paste.</li>
+    <li>Try: open/close, Escape, a question with sources, Stop, a Khmer page (<code>?lang=km</code>), a 320px-wide window, dark mode
+      (OS setting), and the reduced motion setting.</li>
+  </ol>
+
+  <form id="f">
+    <label for="base">Backend URL (script src origin)</label>
+    <input id="base" value="http://localhost:8000" autocomplete="off">
+    <label for="bot">Bot ID (<code>data-bot</code>)</label>
+    <input id="bot" placeholder="BOT_ID" autocomplete="off">
+    <label for="key">Publishable key (<code>data-key</code>)</label>
+    <input id="key" placeholder="pk_live_..." autocomplete="off">
+    <button type="submit">Load widget</button>
+  </form>
+  <p id="status" role="status"></p>
+
+  <p>
+    <button type="button" id="open">AkkharaChat.open()</button>
+    <button type="button" id="close">AkkharaChat.close()</button>
+    <button type="button" id="destroy">AkkharaChat.destroy()</button>
+  </p>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      if (params.get("lang")) document.documentElement.lang = params.get("lang");
+      ["base", "bot", "key"].forEach(function (k) {
+        if (params.get(k)) document.getElementById(k).value = params.get(k);
+      });
+      var status = document.getElementById("status");
+      function chat() { return window.AkkharaChat; }
+      document.getElementById("f").addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (chat()) { status.textContent = "Already loaded. Reload the page to load it again."; return; }
+        var base = document.getElementById("base").value.replace(/\/+$/, "");
+        var s = document.createElement("script");
+        s.src = base + "/public/v1/widget.js";
+        s.async = true;
+        s.setAttribute("data-bot", document.getElementById("bot").value.trim());
+        s.setAttribute("data-key", document.getElementById("key").value.trim());
+        s.onerror = function () { status.textContent = "Could not load " + s.src; };
+        s.onload = function () { status.textContent = chat() ? "Loaded." : "Loaded, but data-bot / data-key were rejected."; };
+        document.head.appendChild(s);
+      });
+      ["open", "close", "destroy"].forEach(function (m) {
+        document.getElementById(m).addEventListener("click", function () { if (chat()) chat()[m](); });
+      });
+    })();
+  </script>
+</body>
+</html>
