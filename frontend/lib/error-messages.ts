@@ -6,6 +6,7 @@ const OVERRIDES: Record<string, string> = {
   INTERNAL_ERROR: "Something went wrong on the server. Please try again.",
   CONFIGURATION_ERROR: "The frontend is not configured. Set API_BASE_URL and restart.",
   NOT_FOUND: "The requested item was not found.",
+  UNAUTHORIZED: "Your session has ended. Sign in again to continue.",
 };
 
 const DEFAULTS: Record<string, string> = {

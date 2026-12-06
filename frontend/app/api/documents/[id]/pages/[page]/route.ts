@@ -1,4 +1,5 @@
-import { jsonError, proxyError } from "@/lib/stream-proxy";
+import { requireOwner } from "@/lib/auth-guard";
+import { jsonError, proxyError, unauthorized } from "@/lib/stream-proxy";
 import { uuidSchema } from "@/lib/validation";
 import { openPageImage } from "@/services/document.service";
 
@@ -10,6 +11,7 @@ const CHUNK_ID_MAX = 200;
  * Documented exception (docs/decisions.md D-25): an <img> cannot call a server action.
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/documents/[id]/pages/[page]">) {
+  if (!(await requireOwner())) return unauthorized();
   const { id, page } = await ctx.params;
   if (!uuidSchema.safeParse(id).success) return jsonError("DOCUMENT_NOT_FOUND", null, 404);
   const pageNumber = Number(page);

@@ -6,7 +6,7 @@ import { afterEach, vi } from "vitest";
 afterEach(() => cleanup());
 
 // jsdom lacks these browser APIs used by Radix and the sidebar.
-if (!window.matchMedia) {
+if (typeof window !== "undefined" && !window.matchMedia) {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: (query: string) => ({
@@ -28,4 +28,10 @@ class ResizeObserverStub {
   disconnect() {}
 }
 globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
-Element.prototype.scrollIntoView ??= vi.fn();
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= vi.fn();
+
+// Server actions check the session in run(). Unit tests run actions outside a request, so they are signed in by
+// default; tests of the guard itself use vi.importActual or mockResolvedValueOnce(null).
+vi.mock("@/lib/auth-guard", () => ({
+  requireOwner: vi.fn(async () => ({ userId: "owner", email: "owner@example.com" })),
+}));

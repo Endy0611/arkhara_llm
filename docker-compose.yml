@@ -25,6 +25,11 @@ services:
     build: ./frontend
     environment:
       API_BASE_URL: http://backend:8000/api/v1
+      # The image runs in production mode, so sign-in needs a long secret. start.ps1/start.sh docker set one for you.
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (openssl rand -base64 48)}
+      AUTH_URL: http://localhost:${FRONTEND_PORT:-3000}
+    volumes:
+      - docuchat-auth:/app/.auth-data
     depends_on:
       backend:
         condition: service_healthy
@@ -34,3 +39,4 @@ services:
 
 volumes:
   docuchat-storage:
+  docuchat-auth:

@@ -10,6 +10,7 @@ Environment:
     E2E_PORT              default 8011
     E2E_FRONTEND_ORIGIN   default http://localhost:3100 (the origin allowed by CORS and the origin guard)
     E2E_PUBLIC_BASE_URL   default http://127.0.0.1:8011 (PUBLIC_BASE_URL: makes the Studio embed snippet available)
+    E2E_INTERNAL_TOKEN    optional; when set the API requires it in X-Internal-Token (INTERNAL_API_TOKEN)
 """
 
 import os
@@ -35,7 +36,10 @@ DEFAULT_PUBLIC_BASE_URL = "http://127.0.0.1:8011"
 
 
 def build_e2e_settings(
-    storage_dir: Path, frontend_origin: str, public_base_url: str = DEFAULT_PUBLIC_BASE_URL
+    storage_dir: Path,
+    frontend_origin: str,
+    public_base_url: str = DEFAULT_PUBLIC_BASE_URL,
+    internal_api_token: str = "",
 ) -> Settings:
     hosts = ["localhost", "127.0.0.1", "[::1]"]
     frontend_host = urlparse(frontend_origin).hostname
@@ -54,6 +58,7 @@ def build_e2e_settings(
         cors_origins=frontend_origin,
         allowed_hosts=",".join(hosts),
         public_base_url=public_base_url,
+        internal_api_token=internal_api_token,
     )  # type: ignore[arg-type]
 
 
@@ -67,7 +72,8 @@ def main() -> None:
     origin = os.environ.get("E2E_FRONTEND_ORIGIN", DEFAULT_FRONTEND_ORIGIN)
     public_base_url = os.environ.get("E2E_PUBLIC_BASE_URL", DEFAULT_PUBLIC_BASE_URL)
 
-    settings = build_e2e_settings(storage_dir, origin, public_base_url)
+    token = os.environ.get("E2E_INTERNAL_TOKEN", "")
+    settings = build_e2e_settings(storage_dir, origin, public_base_url, token)
     run_migrations(settings)
     fake = FakeOllama()
     fake.tool_capable = False

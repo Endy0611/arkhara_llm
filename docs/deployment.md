@@ -20,8 +20,9 @@ run yet (no Docker engine was available while writing this): treat the first dep
 ```bash
 git clone https://github.com/Endy0611/arkhara_llm.git && cd arkhara_llm/deploy
 cp .env.prod.example .env
-docker run --rm caddy:2 caddy hash-password        # type a strong admin password, copy the hash
-nano .env                                           # fill in the names, email, and the hash with EVERY $ doubled to $$
+openssl rand -base64 48                             # -> AUTH_SECRET
+openssl rand -hex 32                                # -> INTERNAL_API_TOKEN
+nano .env                                           # fill in the names, email and both secrets
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
@@ -33,13 +34,16 @@ docker compose -f docker-compose.prod.yml exec ollama ollama pull qwen3:4b
 docker compose -f docker-compose.prod.yml exec ollama ollama pull embeddinggemma
 ```
 
-Open `https://studio.example.com`, sign in with the admin user, upload your PDFs, then follow Studio → New bot.
+**Immediately** open `https://studio.example.com/setup` and create the owner account (email + password of at least 12
+characters). Until you do, anyone who reaches the site could claim it; afterwards sign-up is closed on the server and
+`/setup` is gone. Then sign in, upload your PDFs and follow Studio → New bot.
 
 ## 3. How access is protected
 
 | Layer | What it does |
 |---|---|
-| Caddy `basic_auth` on the admin name | Nobody reaches the Studio, the document API or settings without the password. The app has no login code of its own. |
+| Sign-in (single owner) | Every page, server action and API route of the app needs the owner session (Better Auth: hashed password, httpOnly cookie, rate-limited sign-in). Only `/`, `/login` and `/setup` (until the owner exists) are public. |
+| `INTERNAL_API_TOKEN` | The backend answers only callers that send the shared secret (the Next.js server); `/public/*` and `/health` are the exceptions. |
 | Caddy on the public name | Proxies only `/public/*` and `/health`. Everything else is a 404. |
 | `PUBLIC_HOST` gate in the backend | Even if the proxy file were wrong, a request whose `Host` is the public name can only reach `/public/*` and `/health`. |
 | Bot key + allowed websites | Every public call needs the bot's key and a browser `Origin` that is on that bot's list. |
@@ -56,7 +60,8 @@ forge the `Origin` header, so a bot's documents should be things you are happy f
 |---|---|
 | `ADMIN_HOST`, `PUBLIC_HOST` | The two DNS names. |
 | `ACME_EMAIL` | Contact for the HTTPS certificates. |
-| `ADMIN_USER`, `ADMIN_PASSWORD_HASH` | Studio login (bcrypt hash, every `$` written as `$$`). |
+| `AUTH_SECRET` | Signs the sign-in cookies (32+ random characters; changing it signs everyone out). The frontend refuses to start without it. |
+| `INTERNAL_API_TOKEN` | Shared secret between frontend and backend. Both refuse to start in production without it. |
 | `OLLAMA_BASE_URL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBEDDING_MODEL` | The models. Changing the embedding model means reprocessing all documents (Settings → Reprocess all). |
 | `PUBLIC_RATE_LIMIT_PER_MINUTE` / `PUBLIC_IP_RATE_LIMIT_PER_MINUTE` | Questions per visitor / per IP per minute. |
 | `PUBLIC_DAILY_MESSAGE_CAP` | Questions per bot per day. |
@@ -82,7 +87,8 @@ are off in production.
 ```bash
 curl -I https://bots.example.com/health                 # 200
 curl -I https://bots.example.com/api/v1/documents       # must be 404 (admin API is not on the public name)
-curl -I https://studio.example.com/                     # 401 without the password
+curl -I https://studio.example.com/dashboard            # 307 to /login when signed out
+curl -I https://studio.example.com/api/backup           # 401 when signed out
 curl -I https://bots.example.com/public/v1/widget.js    # 200, application/javascript
 ```
 
@@ -96,6 +102,12 @@ Then open a page on an allowed website, ask a question, and check the Studio →
 - **Logs:** `docker compose -f docker-compose.prod.yml logs -f backend`. Questions, answers and keys are never logged.
 - **Restart:** rate-limit counters are in memory and reset when the backend restarts.
 - **Rotate a key:** create a new key, update the snippet, revoke the old one.
+- **Change your password:** Settings → Account (needs the current one; can sign out other devices). Sign-in data lives in the
+  `akkhara-auth` volume, separate from your documents.
+- **Forgotten password (offline reset):** this deletes the sign-in database only (documents, chats and bots stay):
+  `docker compose -f docker-compose.prod.yml stop frontend`, then
+  `docker compose -f docker-compose.prod.yml run --rm --no-deps frontend node scripts/reset-owner.mjs` (type `RESET`), then
+  `docker compose -f docker-compose.prod.yml up -d frontend` and open `/setup` right away.
 - **Widget changes:** rebuild with `pnpm --dir widget build` (the built file `backend/app/static/widget.js` is committed), then redeploy.
 
 ## 8. Limits (v1)

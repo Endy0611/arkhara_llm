@@ -1,5 +1,7 @@
 "use client";
 
+import { authEn, authKm } from "@/lib/i18n-auth";
+import { landingEn, landingKm } from "@/lib/i18n-landing";
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
 /**
@@ -10,7 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExte
 
 export type Lang = "en" | "km";
 
-const en = {
+const coreEn = {
   "app.tagline": "Private RAG · runs on your PC",
   "nav.workspace": "Workspace",
   "nav.dashboard": "Dashboard",
@@ -422,9 +424,11 @@ const en = {
   "studio.conv.noSources": "No sources found",
   "studio.conv.noneInConversation": "This conversation has no messages.",} as const;
 
+const en = { ...coreEn, ...landingEn, ...authEn } as const;
+
 export type MessageKey = keyof typeof en;
 
-const km: Partial<Record<MessageKey, string>> = {
+const coreKm: Record<string, string> = {
   "app.tagline": "RAG ឯកជន · ដំណើរការលើកុំព្យូទ័ររបស់អ្នក",
   "nav.workspace": "កន្លែងធ្វើការ",
   "nav.dashboard": "ផ្ទាំងគ្រប់គ្រង",
@@ -835,6 +839,8 @@ const km: Partial<Record<MessageKey, string>> = {
   "studio.conv.role.ASSISTANT": "ឆាតបូត",
   "studio.conv.noSources": "រកមិនឃើញប្រភព",
   "studio.conv.noneInConversation": "ការសន្ទនានេះមិនមានសារទេ។",};
+
+const km: Partial<Record<MessageKey, string>> = { ...coreKm, ...landingKm, ...authKm };
 
 const DICTIONARIES: Record<Lang, Partial<Record<MessageKey, string>>> = { en, km };
 const STORAGE_KEY = "akkhara-lang";

@@ -52,6 +52,9 @@ async function send(path: string, init: ApiFetchInit, signal: AbortSignal): Prom
     body = JSON.stringify(json);
   }
   finalHeaders.set("Accept", finalHeaders.get("Accept") ?? "application/json");
+  // Shared secret the backend requires when INTERNAL_API_TOKEN is set (decision D-31). Server-only, never logged.
+  const internalToken = process.env.INTERNAL_API_TOKEN?.trim();
+  if (internalToken) finalHeaders.set("X-Internal-Token", internalToken);
   try {
     return await fetch(`${getApiBaseUrl()}${path}`, { ...rest, headers: finalHeaders, body, signal, cache: "no-store" });
   } catch (error) {

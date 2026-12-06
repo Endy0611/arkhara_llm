@@ -155,6 +155,11 @@ Server actions cannot feed an `<img>` or a download link, so two more routes pas
 **D-31. Production release: landing page, scroll animation and sign-in** (planned 2026-12-06; spec in `docs/production.md`).
 - **Accounts:** single owner, email + password, via a maintained library (no hand-written crypto or sessions). `/setup` creates the owner once, then sign-up is closed on the server.
 - **Enforcement:** Next.js `proxy.ts` plus a session check in every server action and route handler, plus a shared `INTERNAL_API_TOKEN` between the frontend and the backend (mandatory in production). This replaces the Caddy `basic_auth` on the admin name from D-30.
+- **Library (verified 2026-12-07):** Better Auth 1.7 (supports Next 16) with its built-in `node:sqlite` adapter, so there is
+  no native module for Docker/standalone tracing. Its dialect calls `StatementSync#columns()` (Node >= 22.16); `lib/auth.ts`
+  adds a small shim for older 22.x (our dev machine runs 22.14). Sign-up is closed by a server hook plus a SQLite trigger
+  that allows one `user` row (race-safe). The auth forms call the library endpoints from the browser (`lib/auth-client.ts`),
+  a documented exception to component -> action -> service, so the library rate limit applies.
 - **Landing:** `/` becomes a marketing page; the dashboard moves to `/dashboard`; other URLs stay.
 - **Animation:** 300 frames (180 desktop, 120 mobile) rendered offline from a Three.js scene by `tools/hero-frames/` in headless Chromium (about 8.1 MB and 3.7 MB as WebP), scrubbed on a canvas by scroll. No words are baked into the frames, so the overlaid text can be English or Khmer.
 

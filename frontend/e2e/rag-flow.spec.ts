@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
  * -> export -> Khmer interface. State is shared on purpose (one backend, one database).
  */
 test("upload the sample, ask a question, check the citation and the PDF page", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("អក្ខរា");
 
   // First run: the checklist offers the sample PDF.

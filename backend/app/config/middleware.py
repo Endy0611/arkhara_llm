@@ -1,5 +1,6 @@
 """Pure ASGI middleware: request ID, one access log line, last-resort 500 envelope (FR-6, FR-7)."""
 
+import hmac
 import json
 import re
 import time
@@ -130,6 +131,37 @@ class PublicHostGate:
             and not (scope["path"].startswith(PUBLIC_PREFIX) or scope["path"] == "/health")
         ):
             await _send_json(send, 404, _error("NOT_FOUND", "Resource not found."))
+            return
+        await self.app(scope, receive, send)
+
+
+INTERNAL_TOKEN_HEADER = b"x-internal-token"
+_TOKEN_EXEMPT_PATHS = frozenset({"/health"})
+
+
+class InternalTokenMiddleware:
+    """Shared secret between the Next.js server and this API (decision D-31).
+
+    When a token is configured, every request must carry it in `X-Internal-Token`, except `/public/*` (visitors of
+    customer sites, protected by bot keys) and `/health` (container health checks). The compare is constant time.
+    An empty token disables the check, which the settings only allow outside production. It is never logged.
+    """
+
+    def __init__(self, app: ASGIApp, token: str) -> None:
+        self.app = app
+        self.token = token.encode("utf-8")
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not self.token:
+            await self.app(scope, receive, send)
+            return
+        path = scope["path"]
+        if path.startswith(PUBLIC_PREFIX) or path in _TOKEN_EXEMPT_PATHS:
+            await self.app(scope, receive, send)
+            return
+        supplied = dict(scope.get("headers") or []).get(INTERNAL_TOKEN_HEADER, b"")
+        if not hmac.compare_digest(supplied, self.token):
+            await _send_json(send, 401, _error("UNAUTHORIZED", "A valid internal token is required."))
             return
         await self.app(scope, receive, send)
 

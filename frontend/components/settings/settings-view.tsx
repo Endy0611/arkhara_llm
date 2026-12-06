@@ -7,6 +7,7 @@ import { useState } from "react";
 import { getHealthAction, getModelsAction, getSettingsAction, updateSettingsAction } from "@/actions/system.action";
 import { SystemStatusPanel } from "@/components/dashboard/system-status-panel";
 import { PageHeader } from "@/components/layout/page-header";
+import { AccountCard } from "@/components/settings/account-card";
 import { DataCard } from "@/components/settings/data-card";
 import { ToolsCard } from "@/components/settings/tools-card";
 import { useI18n } from "@/lib/i18n";
@@ -277,6 +278,8 @@ export function SettingsView() {
       <SystemStatusPanel />
 
       <DataCard />
+
+      <AccountCard />
 
       <Card>
         <CardHeader>

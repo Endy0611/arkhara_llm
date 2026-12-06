@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api";
+import { requireOwner } from "@/lib/auth-guard";
 import { readableMessage } from "@/lib/error-messages";
 import type { FieldError } from "@/lib/validation";
 import type { ActionResult } from "@/types/action";
@@ -15,8 +16,12 @@ export function invalid<T = never>(fields: FieldError[], code = "VALIDATION_ERRO
   return fail<T>(code, fields[0]?.message ?? null, fields);
 }
 
-/** Runs a service call and converts every failure into an error result. Actions never throw. */
+/**
+ * Runs a service call and converts every failure into an error result. Actions never throw.
+ * Every server action goes through here, so this is where the session is checked (actions are public POST endpoints).
+ */
 export async function run<T>(call: () => Promise<T>): Promise<ActionResult<T>> {
+  if (!(await requireOwner())) return fail<T>("UNAUTHORIZED");
   try {
     return ok(await call());
   } catch (error) {

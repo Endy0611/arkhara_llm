@@ -3,6 +3,7 @@
 import { Languages } from "lucide-react";
 import { usePathname } from "next/navigation";
 
+import { UserMenu } from "@/components/auth/user-menu";
 import { ThemeToggleButton } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -23,7 +24,7 @@ const TITLES: [prefix: string, key: MessageKey][] = [
 const english: Translate = (key, vars) => translate("en", key, vars);
 
 export function pageTitle(pathname: string, t: Translate = english): string {
-  if (pathname === "/") return t("nav.dashboard");
+  if (pathname === "/dashboard") return t("nav.dashboard");
   const key = TITLES.find(([prefix]) => pathname.startsWith(prefix))?.[1];
   return key ? t(key) : APP_NAME;
 }
@@ -54,6 +55,7 @@ export function AppTopbar() {
           <span className="text-xs font-medium">{lang === "en" ? "EN" : "ខ្មែរ"}</span>
         </Button>
         <ThemeToggleButton />
+        <UserMenu />
       </div>
     </header>
   );

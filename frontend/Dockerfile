@@ -20,10 +20,14 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0
-RUN addgroup -S -g 10001 docuchat && adduser -S -u 10001 -G docuchat docuchat
+RUN addgroup -S -g 10001 docuchat && adduser -S -u 10001 -G docuchat docuchat \
+    && mkdir -p /app/.auth-data && chown docuchat:docuchat /app/.auth-data
+# Sign-in database (node:sqlite, no native module). Mount a volume here; the non-root user owns it.
+ENV AUTH_DATA_DIR=/app/.auth-data
 COPY --from=build --chown=docuchat:docuchat /app/.next/standalone ./
 COPY --from=build --chown=docuchat:docuchat /app/.next/static ./.next/static
 COPY --from=build --chown=docuchat:docuchat /app/public ./public
+COPY --from=build --chown=docuchat:docuchat /app/scripts/reset-owner.mjs ./scripts/reset-owner.mjs
 USER docuchat
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \

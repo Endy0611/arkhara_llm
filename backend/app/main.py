@@ -12,6 +12,7 @@ from starlette.types import Scope
 from app.config.database import build_engine, build_session_factory
 from app.config.logging import configure_logging, get_logger
 from app.config.middleware import (
+    InternalTokenMiddleware,
     PublicCorsMiddleware,
     PublicHostGate,
     RequestContextMiddleware,
@@ -111,7 +112,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             bot = await BotRepository(session).get(bot_id)
         return None if bot is None else list(bot.allowed_origins)
 
-    # Request order (outermost first): context, trusted host, public host gate, guard, per-bot CORS, Studio CORS.
+    # Request order (outermost first): context, trusted host, public host gate, internal token, guard,
+    # per-bot CORS, Studio CORS.
     app.add_middleware(
         ScopedCORSMiddleware,
         allow_origins=config.cors_origins,
@@ -126,6 +128,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allowed_origins=config.cors_origins,
         max_body_bytes=config.max_upload_bytes * config.max_upload_files + MULTIPART_OVERHEAD_BYTES,
     )
+    # Inside the host gate: the Next.js server proves itself with a shared secret (a no-op while the token is empty).
+    app.add_middleware(InternalTokenMiddleware, token=config.internal_api_token)
     app.add_middleware(PublicHostGate, public_host=config.public_host)
     # Blocks DNS-rebinding style access: only expected Host headers are served. The public host is always allowed.
     app.add_middleware(

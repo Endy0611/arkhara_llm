@@ -3,12 +3,9 @@
 	email {$ACME_EMAIL}
 }
 
-# Admin: the Studio and everything else. Locked behind a password at the proxy, so the app needs no login code of its own.
+# Admin: the landing page, sign-in and the Studio. The app has its own sign-in (single owner, decision D-31).
 {$ADMIN_HOST} {
 	encode zstd gzip
-	basic_auth {
-		{$ADMIN_USER} {$ADMIN_PASSWORD_HASH}
-	}
 	header {
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY

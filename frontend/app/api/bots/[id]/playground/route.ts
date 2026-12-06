@@ -1,5 +1,6 @@
 import { checkPlaygroundRequest } from "@/lib/playground";
-import { jsonError, proxyError, proxySse } from "@/lib/stream-proxy";
+import { requireOwner } from "@/lib/auth-guard";
+import { jsonError, proxyError, proxySse, unauthorized } from "@/lib/stream-proxy";
 import { openPlaygroundStream } from "@/services/bot.service";
 
 /**
@@ -8,6 +9,7 @@ import { openPlaygroundStream } from "@/services/bot.service";
  * browser's abort propagates through request.signal to the FastAPI request. The backend URL stays server-only.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/bots/[id]/playground">) {
+  if (!(await requireOwner())) return unauthorized();
   const { id } = await ctx.params;
   let body: unknown;
   try {

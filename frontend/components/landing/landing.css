@@ -1,0 +1,328 @@
+/*
+ * Landing page styles that utilities cannot express: the scroll story (always dark), its static fallback,
+ * scroll-driven reveals and Khmer typography adjustments.
+ */
+
+html:has(.landing) {
+  scroll-padding-top: 4.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Khmer script needs taller lines and no negative tracking. */
+html:lang(km) .landing :is(h1, h2, h3, .eyebrow) {
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+html:lang(km) .landing p {
+  line-height: 1.85;
+}
+
+.landing .eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ---------- Scroll story ---------- */
+
+.story {
+  --story-bg: #0b0e13;
+  --story-fg: #f3f6fa;
+  --story-muted: #c3ccd6;
+  --story-accent: #8cc8f0;
+  --story-warm: #f5b877;
+  position: relative;
+  background: var(--story-bg);
+  color: var(--story-fg);
+  color-scheme: dark;
+}
+
+.story-track {
+  position: relative;
+  height: 500vh;
+  height: 500svh;
+}
+
+.story-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.story-poster,
+.story-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.story-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+.story-canvas {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.story-canvas[data-ready] {
+  opacity: 1;
+}
+
+/* Darkens where the text sits: top and bottom thirds on portrait screens, the left side on landscape ones. */
+.story-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(8 11 15 / 0.9) 0%, rgb(8 11 15 / 0.55) 24%, transparent 40%, transparent 60%, rgb(8 11 15 / 0.6) 74%, rgb(8 11 15 / 0.92) 100%);
+}
+
+.story-chapters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.chapter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 5.25rem 1.25rem 2.25rem;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+.chapter:first-child {
+  opacity: 1;
+}
+.chapter-head,
+.chapter-body {
+  max-width: 34rem;
+}
+.chapter .eyebrow {
+  color: var(--story-accent);
+}
+.chapter-title {
+  margin-top: 0.75rem;
+  font-size: clamp(1.75rem, 1.1rem + 2.6vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  color: var(--story-fg);
+}
+.chapter[data-chapter="hero"] .chapter-title {
+  font-size: clamp(2.1rem, 1.2rem + 3.6vw, 4.5rem);
+  line-height: 1.02;
+}
+.chapter-text {
+  font-size: clamp(0.98rem, 0.92rem + 0.25vw, 1.125rem);
+  line-height: 1.65;
+  color: var(--story-muted);
+  text-wrap: pretty;
+}
+.chapter-actions {
+  margin-top: 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  pointer-events: auto;
+}
+.story-ghost {
+  display: inline-flex;
+  height: 2.75rem;
+  align-items: center;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.06);
+  padding: 0 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--story-fg);
+  outline: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.story-ghost:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.story-ghost:focus-visible,
+.chapter-actions a:focus-visible {
+  box-shadow: 0 0 0 3px rgb(140 200 240 / 0.6);
+}
+
+.story-rail {
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  display: none;
+  transform: translateY(-50%);
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.story-rail span {
+  display: block;
+  width: 2px;
+  height: 1.5rem;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.2);
+  transition: background-color 0.3s ease, height 0.3s ease;
+}
+.story-rail span[data-on] {
+  height: 2.5rem;
+  background: var(--story-warm);
+}
+
+/* Landscape, at least 768px wide: subject on the right, text in the calm left column. */
+@media (min-width: 768px) and (orientation: landscape) {
+  .story-poster img {
+    object-position: 80% 50%;
+  }
+  .story-shade {
+    background:
+      linear-gradient(90deg, rgb(8 11 15 / 0.88) 0%, rgb(8 11 15 / 0.7) 28%, rgb(8 11 15 / 0.25) 46%, transparent 60%),
+      linear-gradient(180deg, rgb(8 11 15 / 0.5) 0%, transparent 18%);
+  }
+  .chapter {
+    justify-content: center;
+    gap: 1.25rem;
+    padding: 5rem clamp(2rem, 6vw, 6rem) 3rem;
+  }
+  .chapter-head,
+  .chapter-body {
+    max-width: min(34rem, 40vw);
+  }
+  .chapter[data-chapter="hero"] .chapter-head {
+    max-width: min(40rem, 44vw);
+  }
+  .story-rail {
+    display: flex;
+  }
+}
+
+/* ---------- Static story: reduced motion, save-data, no JavaScript ---------- */
+
+.story[data-mode="static"] .story-track {
+  height: auto;
+}
+.story[data-mode="static"] .story-stage {
+  position: relative;
+  height: auto;
+  overflow: visible;
+}
+.story[data-mode="static"] .story-poster,
+.story[data-mode="static"] .story-shade {
+  height: 100vh;
+  height: 100svh;
+  bottom: auto;
+}
+.story[data-mode="static"] .story-poster {
+  mask-image: linear-gradient(180deg, black 55%, transparent);
+}
+.story[data-mode="static"] .story-canvas,
+.story[data-mode="static"] .story-rail {
+  display: none;
+}
+.story[data-mode="static"] .story-chapters {
+  position: relative;
+  inset: auto;
+  pointer-events: auto;
+}
+.story[data-mode="static"] .chapter {
+  position: relative;
+  inset: auto;
+  opacity: 1 !important;
+  transform: none !important;
+  justify-content: flex-start;
+  padding-top: 3rem;
+  padding-bottom: 3rem;
+}
+.story[data-mode="static"] .chapter:first-child {
+  min-height: 100vh;
+  min-height: 100svh;
+  justify-content: center;
+  padding-top: 6rem;
+}
+.story[data-mode="static"] .chapter:last-child {
+  padding-bottom: 6rem;
+}
+
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .story .story-track {
+    height: auto;
+  }
+  .story .story-stage {
+    position: relative;
+    height: auto;
+    overflow: visible;
+  }
+  .story .story-poster,
+  .story .story-shade {
+    height: 100vh;
+    height: 100svh;
+    bottom: auto;
+  }
+  .story .story-poster {
+    mask-image: linear-gradient(180deg, black 55%, transparent);
+  }
+  .story .story-canvas,
+  .story .story-rail {
+    display: none;
+  }
+  .story .story-chapters {
+    position: relative;
+    inset: auto;
+    pointer-events: auto;
+  }
+  .story .chapter {
+    position: relative;
+    inset: auto;
+    opacity: 1 !important;
+    transform: none !important;
+    justify-content: flex-start;
+    padding-top: 3rem;
+    padding-bottom: 3rem;
+  }
+  .story .chapter:first-child {
+    min-height: 100vh;
+    min-height: 100svh;
+    justify-content: center;
+    padding-top: 6rem;
+  }
+  .story .chapter:last-child {
+    padding-bottom: 6rem;
+  }
+}
+
+/* ---------- Section reveals (scroll-driven, no JavaScript) ---------- */
+
+@keyframes landing-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .landing .reveal {
+      animation: landing-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}

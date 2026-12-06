@@ -13,7 +13,7 @@ export default function NotFound() {
         description="This page does not exist."
         action={
           <Button size="sm" asChild>
-            <Link href="/">Back to dashboard</Link>
+            <Link href="/dashboard">Back to dashboard</Link>
           </Button>
         }
       />

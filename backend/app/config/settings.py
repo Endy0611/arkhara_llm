@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     # Visitor conversations older than this are deleted (0 keeps everything).
     bot_conversation_retention_days: int = Field(default=30, ge=0)
 
+    # Shared secret the Next.js server sends in X-Internal-Token (decision D-31). Empty = no check (development only).
+    internal_api_token: str = Field(default="", repr=False)
+
     @property
     def mcp_config_file(self) -> Path:
         return _resolve(self.mcp_config_path)
@@ -123,6 +126,11 @@ class Settings(BaseSettings):
             value = value.strip().lower()
             return {"1": "true", "0": "false", "yes": "true", "no": "false"}.get(value, value)
         return value
+
+    @field_validator("internal_api_token", mode="before")
+    @classmethod
+    def _strip_token(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("public_base_url", "public_host", mode="before")
     @classmethod
@@ -186,6 +194,8 @@ class Settings(BaseSettings):
             raise ValueError("chunk_overlap must be less than half of chunk_size")
         if self.default_top_k > self.max_top_k:
             raise ValueError("default_top_k must not exceed max_top_k")
+        if self.is_production and not self.internal_api_token:
+            raise ValueError("INTERNAL_API_TOKEN must be set when APP_ENV=production")
         return self
 
     @property

@@ -29,6 +29,12 @@ Write-Host "Ollama OK: chat=$ChatModel  embedding=$EmbedModel" -ForegroundColor 
 if ($Mode -eq "docker") {
     $env:OLLAMA_CHAT_MODEL = $ChatModel
     $env:OLLAMA_EMBEDDING_MODEL = $EmbedModel
+    # The frontend image needs a sign-in secret. Kept in this process only (no file); sessions end on the next run
+    # unless you put AUTH_SECRET in .env.
+    if (-not $env:AUTH_SECRET) {
+        $bytes = New-Object byte[] 48; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $env:AUTH_SECRET = [Convert]::ToBase64String($bytes)
+    }
     Set-Location $Root
     docker compose up --build
     exit $LASTEXITCODE
@@ -53,6 +59,6 @@ Start-Process powershell -ArgumentList "-NoExit", "-NoProfile", "-ExecutionPolic
 
 Write-Host ""
 Write-Host "Backend and frontend are starting in two new windows."
-Write-Host "App:      http://localhost:3000"
+Write-Host "App:      http://localhost:3000  (first visit: create the owner account at /setup)"
 Write-Host "API docs: http://localhost:8000/docs"
 Write-Host "To stop: press Ctrl+C in each window, or close them."

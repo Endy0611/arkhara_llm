@@ -31,6 +31,8 @@ echo "Ollama OK: chat=$CHAT_MODEL  embedding=$EMBED_MODEL"
 # 2a. Docker mode
 if [ "$MODE" = "docker" ]; then
   cd "$ROOT"
+  # The frontend image needs a sign-in secret; kept in this process only (put AUTH_SECRET in .env to keep sessions).
+  AUTH_SECRET="${AUTH_SECRET:-$(openssl rand -base64 48 2>/dev/null || head -c 48 /dev/urandom | base64)}" \
   OLLAMA_CHAT_MODEL="$CHAT_MODEL" OLLAMA_EMBEDDING_MODEL="$EMBED_MODEL" \
     docker compose up --build
   exit 0
@@ -54,7 +56,7 @@ cd "$ROOT/frontend"
 [ -f .env.local ] || cp .env.example .env.local
 pnpm install
 echo ""
-echo "App:      http://localhost:3000"
+echo "App:      http://localhost:3000  (first visit: create the owner account at /setup)"
 echo "API docs: http://localhost:8000/docs"
 echo "Press Ctrl+C to stop both."
 pnpm dev

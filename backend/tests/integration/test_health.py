@@ -75,9 +75,12 @@ def test_request_log_fields_only(client: TestClient) -> None:
 
 
 def test_docs_disabled_in_production(app_factory: Callable[..., FastAPI]) -> None:
-    with TestClient(app_factory(app_env="production"), raise_server_exceptions=False) as c:
-        assert c.get("/docs").status_code == 404
-        assert c.get("/openapi.json").status_code == 404
+    with TestClient(
+        app_factory(app_env="production", internal_api_token="test-token"), raise_server_exceptions=False
+    ) as c:
+        headers = {"X-Internal-Token": "test-token"}
+        assert c.get("/docs", headers=headers).status_code == 404
+        assert c.get("/openapi.json", headers=headers).status_code == 404
 
 
 def test_docs_enabled_in_development(app_factory: Callable[..., FastAPI]) -> None:

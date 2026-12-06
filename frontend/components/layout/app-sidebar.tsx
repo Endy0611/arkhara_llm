@@ -23,15 +23,15 @@ import {
 import { useNewChat } from "@/hooks/use-new-chat";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
-export const NAV_ITEMS: { href: "/" | "/documents" | "/studio" | "/settings"; label: MessageKey; icon: typeof FileText }[] = [
-  { href: "/", label: "nav.dashboard", icon: LayoutDashboard },
+export const NAV_ITEMS: { href: "/dashboard" | "/documents" | "/studio" | "/settings"; label: MessageKey; icon: typeof FileText }[] = [
+  { href: "/dashboard", label: "nav.dashboard", icon: LayoutDashboard },
   { href: "/documents", label: "nav.documents", icon: FileText },
   { href: "/studio", label: "nav.studio", icon: Blocks },
   { href: "/settings", label: "nav.settings", icon: Settings },
 ];
 
 function isActive(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 const MENU_BUTTON =
@@ -56,7 +56,7 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader className="gap-3 p-3 group-data-[collapsible=icon]:px-2">
-        <Link href="/" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring" aria-label={`អក្ខរា ${t("nav.home")}`}>
+        <Link href="/dashboard" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring" aria-label={`អក្ខរា ${t("nav.home")}`}>
           <AppLogo />
         </Link>
         <SidebarMenu>

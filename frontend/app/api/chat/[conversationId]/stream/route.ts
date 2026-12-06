@@ -1,4 +1,5 @@
-import { jsonError, proxyError, proxySse } from "@/lib/stream-proxy";
+import { requireOwner } from "@/lib/auth-guard";
+import { jsonError, proxyError, proxySse, unauthorized } from "@/lib/stream-proxy";
 import { askQuestionSchema, uuidSchema, zodFieldErrors } from "@/lib/validation";
 import { openChatStream } from "@/services/conversation.service";
 
@@ -7,6 +8,7 @@ import { openChatStream } from "@/services/conversation.service";
  * The browser's abort propagates through request.signal to the FastAPI request.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/chat/[conversationId]/stream">) {
+  if (!(await requireOwner())) return unauthorized();
   const { conversationId } = await ctx.params;
   if (!uuidSchema.safeParse(conversationId).success) return jsonError("CONVERSATION_NOT_FOUND", null, 404);
   let body: unknown;

@@ -19,7 +19,7 @@ vi.mock("@/actions/conversation.action", () => ({
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { renderWithProviders } from "@/test/utils";
 
-const EXISTING_ROUTES = ["/", "/documents", "/studio", "/settings", "/chat/c1"];
+const EXISTING_ROUTES = ["/dashboard", "/documents", "/studio", "/settings", "/chat/c1"];
 
 describe("AppSidebar (FR-18, RL-36)", () => {
   it("links only to existing routes", async () => {
