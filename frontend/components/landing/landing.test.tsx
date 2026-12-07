@@ -43,6 +43,19 @@ describe("header call to action", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 
+  it.each([
+    [{ signedIn: false, registrationOpen: true, emailEnabled: false }, "Get started", "/register"],
+    [{ signedIn: true, registrationOpen: true, emailEnabled: false }, "Open dashboard", "/dashboard"],
+  ])("navbar pill for %j -> %s", async (state, label, href) => {
+    stubFetch(async () => Response.json(state));
+    render(
+      <AuthStateProvider>
+        <AuthCta register start pill="light" />
+      </AuthStateProvider>,
+    );
+    await waitFor(() => expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href));
+  });
+
   it("hero buttons offer Create account only while registration is open", () => {
     const open = { signedIn: false, registrationOpen: true, emailEnabled: false };
     expect(ctaTarget(open, true)).toEqual({ href: "/register", label: "landing.cta.register" });

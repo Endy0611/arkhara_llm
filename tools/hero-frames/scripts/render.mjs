@@ -86,7 +86,7 @@ async function encodeSet(setName) {
     return (s / sample.length) * count;
   };
   let lo = 20;
-  let hi = 95;
+  let hi = 79; // cap at q78: the static dither keeps the light gradients band-free, and the set stays well under budget
   while (hi - lo > 1) {
     const mid = Math.floor((lo + hi) / 2);
     if ((await sizeAt(mid)) <= target) lo = mid;

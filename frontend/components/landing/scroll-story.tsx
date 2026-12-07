@@ -1,8 +1,12 @@
 "use client";
 
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/kantumruy-pro";
+import "@fontsource-variable/noto-sans-khmer";
+import "@fontsource/moul/khmer-400.css";
 import "./landing.css";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 
 import manifestJson from "@/public/frames/hero/manifest.json";
 import { AuthCta } from "@/components/landing/auth-cta";
@@ -103,25 +107,39 @@ export function ScrollStory() {
             <img src={POSTERS.mobile} alt="" width={720} height={1280} fetchPriority="high" decoding="async" />
           </picture>
           <canvas ref={canvasRef} className="story-canvas" aria-hidden />
+          <div className="story-tint" aria-hidden />
           <div className="story-shade" aria-hidden />
           <div ref={chaptersRef} className="story-chapters">
             {STORY_CHAPTERS.map((chapter, i) => {
               const [eyebrow, title, body] = COPY[chapter.id as ChapterId];
               const Heading = i === 0 ? "h1" : "h2";
+              // The hero headline breaks after each sentence; the last line gets the accent gradient.
+              const titleText = t(title);
+              const lines = i === 0 ? titleText.split(/(?<=[.។])\s+/) : [titleText];
               return (
                 <article key={chapter.id} className="chapter" data-chapter={chapter.id} aria-labelledby={`chapter-${chapter.id}`}>
+                  {i === 0 ? (
+                    <p className="story-wordmark" aria-hidden>
+                      អក្ខ<span>រា</span>
+                    </p>
+                  ) : null}
                   <div className="chapter-head">
                     <p className="eyebrow">{t(eyebrow)}</p>
                     <Heading id={`chapter-${chapter.id}`} className="chapter-title">
-                      {t(title)}
+                      {lines.map((line, j) => (
+                        <Fragment key={j}>
+                          {j > 0 ? " " : null}
+                          <span className="title-line">{line}</span>
+                        </Fragment>
+                      ))}
                     </Heading>
                   </div>
                   <div className="chapter-body">
                     <p className="chapter-text">{t(body)}</p>
                     {i === 0 ? (
                       <div className="chapter-actions" data-story-actions>
-                        <AuthCta size="lg" arrow register />
-                        <a href="#how" className="story-ghost">
+                        <AuthCta size="lg" arrow register pill="primary" />
+                        <a href="#how" className="l-btn l-btn-glass">
                           {t("landing.cta.how")}
                         </a>
                       </div>

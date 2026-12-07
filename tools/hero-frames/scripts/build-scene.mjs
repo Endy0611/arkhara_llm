@@ -19,7 +19,7 @@ export async function buildScene() {
   writeFileSync(
     resolve(root, 'dist/index.html'),
     `<!doctype html><html><head><meta charset="utf-8"><title>hero-frames</title>
-<style>html,body{margin:0;background:#0f1318}canvas{display:block}</style></head>
+<style>html,body{margin:0;background:#bcd2e1}canvas{display:block}</style></head>
 <body><canvas id="c"></canvas><script src="scene.js"></script></body></html>`,
   );
 }

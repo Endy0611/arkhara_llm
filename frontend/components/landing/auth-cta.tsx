@@ -60,15 +60,42 @@ export function AuthCta({
   size = "sm",
   arrow = false,
   register = false,
+  start = false,
+  pill,
   className,
 }: {
   size?: "sm" | "lg";
   arrow?: boolean;
   register?: boolean;
+  /** Label it Get started (same target) unless signed in. */
+  start?: boolean;
+  /** Landing pill look: blue gradient (`primary`) or white (`light`), magnetic, arrow in a circle. */
+  pill?: "primary" | "light";
   className?: string;
 }) {
   const { t } = useI18n();
-  const { href, label } = ctaTarget(useAuthState(), register);
+  const state = useAuthState();
+  const target = ctaTarget(state, register);
+  const href = target.href;
+  const label: MessageKey = start && !state?.signedIn ? "landing.cta.start" : target.label;
+  if (pill) {
+    return (
+      <Link
+        href={href}
+        prefetch={false}
+        data-testid="auth-cta"
+        data-magnetic={size === "lg" ? "" : undefined}
+        className={cn("l-btn", `l-btn-${pill}`, size === "sm" && "l-btn-sm", className)}
+      >
+        {t(label)}
+        {arrow ? (
+          <span className="l-btn-arrow" aria-hidden>
+            <ArrowRight />
+          </span>
+        ) : null}
+      </Link>
+    );
+  }
   return (
     <Button
       asChild

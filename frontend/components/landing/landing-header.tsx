@@ -1,19 +1,22 @@
 "use client";
 
 import { Languages, Menu, X } from "lucide-react";
+import { motion, MotionConfig } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { AppLogoMark } from "@/components/layout/app-logo";
 import { ThemeToggleButton } from "@/components/layout/theme-toggle";
-import { AuthCta } from "@/components/landing/auth-cta";
+import { AuthCta, useAuthState } from "@/components/landing/auth-cta";
+import { useActiveSection } from "@/components/landing/landing-motion";
 import { LANDING_SECTIONS } from "@/components/landing/nav";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 
+const SECTION_IDS = LANDING_SECTIONS.map(([id]) => id);
 
 /** Same switch as the app top bar (kept small and local so the app shell stays untouched). */
-function LanguageButton() {
+export function LanguageButton() {
   const { t, lang, setLang } = useI18n();
   return (
     <Button
@@ -22,10 +25,10 @@ function LanguageButton() {
       onClick={() => setLang(lang === "en" ? "km" : "en")}
       aria-label={`${t("topbar.language")}: ${lang === "en" ? "English" : "ខ្មែរ"}`}
       title={t("topbar.language")}
-      className="gap-1.5 px-2"
+      className="l-tool gap-1.5 px-2"
     >
       <Languages aria-hidden />
-      <span className="text-xs font-medium">{lang === "en" ? "EN" : "ខ្មែរ"}</span>
+      <span className="text-xs font-semibold">{lang === "en" ? "EN" : "ខ្មែរ"}</span>
     </Button>
   );
 }
@@ -35,6 +38,7 @@ export function SkipLink() {
   return (
     <a
       href="#main"
+      onClick={() => document.getElementById("main")?.focus({ preventScroll: true })}
       className="fixed top-2 left-2 z-[60] -translate-y-20 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-lg transition-transform focus-visible:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {t("landing.skip")}
@@ -42,10 +46,29 @@ export function SkipLink() {
   );
 }
 
-/** Sticky landing header: logo, section links, language and theme switches, and the sign-in call to action. */
+/** Floating glass navbar: logo, section links with a sliding active pill, language and theme switches, sign-in actions. */
 export function LandingHeader() {
   const { t } = useI18n();
+  const signedIn = useAuthState()?.signedIn === true;
+  const active = useActiveSection(SECTION_IDS);
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(() => {
+        raf = 0;
+        setScrolled(window.scrollY > 24);
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -57,35 +80,41 @@ export function LandingHeader() {
   }, [open]);
 
   return (
-    <header className="landing-header sticky top-0 z-50 border-b border-border/70 bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/72">
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-4 sm:px-6">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          aria-label={t("landing.home")}
-        >
+    <header className="l-header" data-scrolled={scrolled ? "" : undefined}>
+      <div className="l-nav-pill">
+        <Link href="/" className="l-brand" aria-label={t("landing.home")}>
           <AppLogoMark className="size-7" />
-          <span className="hidden text-[0.95rem] font-semibold tracking-tight sm:inline">អក្ខរា</span>
+          <span className="l-brand-name">អក្ខរា</span>
         </Link>
-        <nav aria-label={t("landing.nav.label")} className="ml-6 hidden items-center gap-0.5 lg:flex">
-          {LANDING_SECTIONS.map(([id, label]) => (
-            <a
-              key={id}
-              href={`#${id}`}
-              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              {t(label)}
-            </a>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-1">
+        <MotionConfig reducedMotion="user">
+          <nav aria-label={t("landing.nav.label")} className="l-nav">
+            {LANDING_SECTIONS.map(([id, label]) => (
+              <a key={id} href={`#${id}`} className="l-nav-link" aria-current={active === id ? "location" : undefined}>
+                {active === id ? (
+                  <motion.span
+                    layoutId="l-nav-active"
+                    className="l-nav-indicator"
+                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                  />
+                ) : null}
+                {t(label)}
+              </a>
+            ))}
+          </nav>
+        </MotionConfig>
+        <div className="l-nav-tools">
           <LanguageButton />
           <ThemeToggleButton />
-          <AuthCta className="ml-1" />
+          {signedIn ? null : (
+            <Link href="/login" prefetch={false} className="l-nav-login">
+              {t("landing.nav.login")}
+            </Link>
+          )}
+          <AuthCta register start pill="light" />
           <Button
             variant="ghost"
             size="icon-sm"
-            className="lg:hidden"
+            className="l-tool l-menu-btn"
             aria-expanded={open}
             aria-controls="landing-menu"
             aria-label={t("landing.nav.menu")}
@@ -95,24 +124,27 @@ export function LandingHeader() {
           </Button>
         </div>
       </div>
-      <nav
-        id="landing-menu"
-        aria-label={t("landing.nav.label")}
-        hidden={!open}
-        className="border-t border-border/70 px-4 pt-2 pb-4 sm:px-6 lg:hidden"
-      >
-        <ul className="mx-auto flex max-w-7xl flex-col">
+      <nav id="landing-menu" aria-label={t("landing.nav.label")} hidden={!open} className="l-drawer">
+        <ul>
           {LANDING_SECTIONS.map(([id, label]) => (
             <li key={id}>
               <a
                 href={`#${id}`}
                 onClick={() => setOpen(false)}
-                className="block rounded-md px-2 py-2.5 text-[0.95rem] outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                aria-current={active === id ? "location" : undefined}
+                className="l-drawer-link"
               >
                 {t(label)}
               </a>
             </li>
           ))}
+          {signedIn ? null : (
+            <li>
+              <Link href="/login" prefetch={false} className="l-drawer-link">
+                {t("landing.nav.login")}
+              </Link>
+            </li>
+          )}
         </ul>
       </nav>
     </header>

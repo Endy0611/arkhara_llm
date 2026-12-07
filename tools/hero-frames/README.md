@@ -34,8 +34,8 @@ Other scripts:
 | `poster.webp`, `poster-mobile.webp` | first frame, downscaled | 1 each | tiny |
 | `manifest.json` | `{version, sets:{desktop,mobile}, chapters}` | | |
 
-Frame `i` (1-based) is rendered at progress `(i-1)/(count-1)`. `render` picks the highest WebP quality that fits ~94 % of
-each budget (binary search on a sample, then verified on the whole set).
+Frame `i` (1-based) is rendered at progress `(i-1)/(count-1)`. `render` picks the highest WebP quality (capped at 78) that fits
+~94 % of each budget (binary search on a sample, then verified on the whole set).
 Chapters: hero 0-0.12, ingest 0.12-0.32, chunk 0.32-0.52, retrieve 0.52-0.72, answer 0.72-0.88, publish 0.88-1.
 
 ## Tweaking the scene
@@ -49,10 +49,15 @@ no `Math.random`, only the seeded `mulberry32` in `util.ts`.
   source page, browser mock-up, bubble dock, snippet bar, bloom and the final grain/vignette/calm pass.
 - `src/textures.ts`: all canvas textures (page bars, labels, chat panel, browser, bubble, snippet). Only bars, numbers and
   symbols, never words: the HTML overlay supplies the (bilingual) text.
-- Composition: desktop shifts the subject to the right (`shiftX`) and darkens the left ~40 % in the final shader (`calm`);
-  mobile centres the subject in the middle band and darkens the top and bottom thirds. Mobile is the same scene with a
-  portrait camera fit, not a crop.
-- Banding: a static (frame-independent) triangular dither of about 1.7/255 is added in the final pass, so WebP does not
-  band in the dark gradients and the noise does not flicker while scrubbing.
+- Look: frosted glass UI in a misty sky. Sky gradient + bokeh in `backgroundTexture`; glass is a custom shader
+  (`glassMaterial` in `scene.ts`: pre-blurred sky sampled in screen space, key-light gradient, rounded-rect rim, fresnel,
+  ink texture, ingest light sweep). No MeshPhysicalMaterial transmission (too slow in SwiftShader). Shadows are blurred
+  planes (drop shadow per card, one contact shadow on a haze floor); depth of field is faked with fog plus pre-blurred
+  card sprites. Orange only for the highlighted passage and citation link, green only for tiny active dots.
+- Composition: desktop shifts the subject right (`shiftX`) and down (`shiftY`); the final shader pulls the left ~40 %
+  toward the sky (`calm`), brightens the top band and adds haze at the bottom. Mobile centres the subject in the middle
+  band and calms the top and bottom thirds. Mobile is the same scene with a portrait camera fit (`mobW`), not a crop.
+- Banding: a static (frame-independent) triangular dither of about 2.6/255 is added in the final pass, so WebP does not
+  band in the light gradients and the noise does not flicker while scrubbing.
 
 Generated folders (`node_modules/`, `dist/`, `out/`) are git-ignored.

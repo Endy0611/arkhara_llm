@@ -6,6 +6,8 @@ export const landingEn = {
   "landing.skip": "Skip to content",
   "landing.home": "អក្ខរា home",
   "landing.nav.label": "Page sections",
+  "landing.nav.home": "Home",
+  "landing.nav.login": "Log in",
   "landing.nav.features": "Features",
   "landing.nav.how": "How it works",
   "landing.nav.security": "Privacy",
@@ -16,6 +18,7 @@ export const landingEn = {
   "landing.cta.register": "Create account",
   "landing.cta.how": "See how it works",
   "landing.cta.faq": "Read the FAQ",
+  "landing.cta.start": "Get started",
 
   "landing.story.label": "How អក្ខរា works, from a PDF to a published bot",
   "landing.story.scroll": "Scroll",
@@ -48,39 +51,45 @@ export const landingEn = {
   "landing.features.title": "Everything happens next to your files.",
   "landing.features.intro":
     "A document assistant for PDFs you would rather not upload anywhere: course notes, manuals, contracts, reports.",
-  "landing.feature.private.title": "Private and local",
+  "landing.feature.private.title": "Private & local",
   "landing.feature.private.body":
     "Indexing, search and answers run on your machine through Ollama. Your PDFs, embeddings and chats are stored locally. No cloud AI, no analytics.",
-  "landing.feature.citations.title": "Citations you can verify",
+  "landing.feature.citations.title": "Cited answers",
   "landing.feature.citations.body":
     "Every answer cites its sources. Open one to read the exact passage, then View page to see the PDF page with it highlighted.",
   "landing.feature.citations.chip": "View page",
-  "landing.feature.hybrid.title": "Hybrid search",
-  "landing.feature.hybrid.body":
-    "Meaning search and keyword search are combined, so paraphrases are found as well as exact names, codes and terms.",
-  "landing.feature.khmer.title": "Khmer support",
+  "landing.feature.pdf.title": "Any PDF",
+  "landing.feature.pdf.body":
+    "Manuals, contracts, course notes and reports. Text-based PDFs up to 20 MB, checked by their content before they are indexed.",
+  "landing.feature.khmer.title": "Khmer + English",
   "landing.feature.khmer.body":
     "Use the interface in Khmer or English. Keyword search matches Khmer words, and a bot can answer in Khmer.",
-  "landing.feature.tools.title": "Tools and MCP",
-  "landing.feature.tools.body":
-    "The model can use a calculator, the date and your document list, plus MCP servers you configure. Internet tools stay off until you turn them on, and every call is shown.",
-  "landing.feature.publish.title": "Publish a bot with one line",
+  "landing.feature.publish.title": "Embed anywhere",
   "landing.feature.publish.body":
     "Build a bot from chosen documents, test it in a playground, then paste one script tag on any website to add a chat bubble.",
 
   "landing.how.eyebrow": "How it works",
-  "landing.how.title": "Three steps, all on your machine.",
+  "landing.how.title": "Four steps, all on your machine.",
   "landing.how.step1.title": "Add your PDFs",
   "landing.how.step1.body": "Upload text-based PDFs. Each one is indexed locally and marked Ready when it can be searched.",
   "landing.how.step2.title": "Ask in plain language",
   "landing.how.step2.body":
     "A local model in Ollama answers from the passages found in your documents, and streams the answer as it writes.",
-  "landing.how.step3.title": "Check, then share",
-  "landing.how.step3.body":
-    "Open any source to see the passage and the PDF page. When a bot answers well, publish it to your website.",
+  "landing.how.step3.title": "Check every source",
+  "landing.how.step3.body": "Open any source to read the exact passage and see the PDF page with it highlighted.",
+  "landing.how.step4.title": "Publish a bot",
+  "landing.how.step4.body": "When a bot answers well, paste one script tag on your website to add a chat bubble.",
+  "landing.mock.ready": "Ready",
+  "landing.mock.active": "Active",
+  "landing.mock.question": "What does the warranty cover?",
+  "landing.mock.answer": "Parts and labour for two years from the date of purchase [SOURCE 1].",
+  "landing.mock.page": "Page 12",
 
   "landing.security.eyebrow": "Privacy and deployment",
   "landing.security.title": "Clear about where your data goes.",
+  "landing.privacy.computer": "Your computer",
+  "landing.privacy.cloud": "No cloud AI",
+  "landing.privacy.diagram": "Everything runs on your own computer",
   "landing.security.local.title": "Your documents stay on your machine.",
   "landing.security.local.body":
     "PDFs, extracted text, embeddings, questions and answers are stored locally, and the model runs on your own hardware.",
@@ -93,6 +102,17 @@ export const landingEn = {
   "landing.security.internet.title": "Internet tools are opt-in.",
   "landing.security.internet.body":
     "Nothing goes online unless you enable an internet tool, and answers that used one are marked.",
+
+  "landing.embed.eyebrow": "Embed",
+  "landing.embed.title": "One line on your website.",
+  "landing.embed.body":
+    "Paste the script tag and a chat bubble answers your visitors from the documents you chose, with sources.",
+  "landing.embed.code": "Your website",
+  "landing.embed.widget.label": "Example chat widget",
+  "landing.embed.widget.title": "Ask our documents",
+  "landing.embed.widget.q": "Do you ship to Siem Reap?",
+  "landing.embed.widget.a": "Yes, orders to Siem Reap arrive in 2 to 3 days [SOURCE 1].",
+  "landing.embed.widget.input": "Ask a question…",
 
   "landing.faq.eyebrow": "FAQ",
   "landing.faq.title": "Questions, answered plainly.",
@@ -130,6 +150,8 @@ export const landingKm: Record<string, string> = {
   "landing.skip": "រំលងទៅមាតិកា",
   "landing.home": "ទំព័រដើម អក្ខរា",
   "landing.nav.label": "ផ្នែកនៃទំព័រ",
+  "landing.nav.home": "ទំព័រដើម",
+  "landing.nav.login": "ចូលគណនី",
   "landing.nav.features": "មុខងារ",
   "landing.nav.how": "របៀបដំណើរការ",
   "landing.nav.security": "ឯកជនភាព",
@@ -140,6 +162,7 @@ export const landingKm: Record<string, string> = {
   "landing.cta.register": "បង្កើតគណនី",
   "landing.cta.how": "មើលរបៀបដំណើរការ",
   "landing.cta.faq": "អានសំណួរញឹកញាប់",
+  "landing.cta.start": "ចាប់ផ្តើម",
 
   "landing.story.label": "របៀបដែល អក្ខរា ដំណើរការ ពីឯកសារ PDF ដល់បូតដែលបានផ្សព្វផ្សាយ",
   "landing.story.scroll": "រមូរ",
@@ -174,34 +197,41 @@ export const landingKm: Record<string, string> = {
   "landing.feature.private.title": "ឯកជន និងក្នុងម៉ាស៊ីន",
   "landing.feature.private.body":
     "ការរៀបចំលិបិក្រម ការស្វែងរក និងចម្លើយ ដំណើរការលើម៉ាស៊ីនរបស់អ្នកតាមរយៈ Ollama។ PDF, embedding និងការជជែក ត្រូវបានរក្សាទុកក្នុងម៉ាស៊ីន។ គ្មាន AI លើពពក គ្មានការតាមដាន។",
-  "landing.feature.citations.title": "ប្រភពដែលអ្នកអាចផ្ទៀងផ្ទាត់",
+  "landing.feature.citations.title": "ចម្លើយមានប្រភព",
   "landing.feature.citations.body":
     "រាល់ចម្លើយបញ្ជាក់ប្រភពរបស់វា។ បើកប្រភពមួយដើម្បីអានកថាខណ្ឌពិតប្រាកដ រួចចុច មើលទំព័រ ដើម្បីឃើញទំព័រ PDF ដែលបន្លិចកថាខណ្ឌនោះ។",
   "landing.feature.citations.chip": "មើលទំព័រ",
-  "landing.feature.hybrid.title": "ការស្វែងរកចម្រុះ",
-  "landing.feature.hybrid.body":
-    "ការស្វែងរកតាមអត្ថន័យ និងតាមពាក្យគន្លឹះត្រូវបានបញ្ចូលគ្នា ដូច្នេះរកឃើញទាំងពាក្យដែលនិយាយផ្សេង និងឈ្មោះ លេខកូដ ឬពាក្យបច្ចេកទេសពិតប្រាកដ។",
-  "landing.feature.khmer.title": "គាំទ្រភាសាខ្មែរ",
+  "landing.feature.pdf.title": "PDF ណាក៏បាន",
+  "landing.feature.pdf.body":
+    "សៀវភៅណែនាំ កិច្ចសន្យា កំណត់ត្រាមេរៀន និងរបាយការណ៍។ PDF ដែលមានអត្ថបទ ទំហំរហូតដល់ 20 MB ត្រូវបានពិនិត្យតាមខ្លឹមសារមុនពេលរៀបចំលិបិក្រម។",
+  "landing.feature.khmer.title": "ខ្មែរ + អង់គ្លេស",
   "landing.feature.khmer.body":
     "ប្រើចំណុចប្រទាក់ជាភាសាខ្មែរ ឬអង់គ្លេស។ ការស្វែងរកតាមពាក្យគន្លឹះស្គាល់ពាក្យខ្មែរ ហើយបូតអាចឆ្លើយជាភាសាខ្មែរ។",
-  "landing.feature.tools.title": "ឧបករណ៍ និង MCP",
-  "landing.feature.tools.body":
-    "ម៉ូដែលអាចប្រើម៉ាស៊ីនគិតលេខ កាលបរិច្ឆេទ និងបញ្ជីឯកសាររបស់អ្នក ព្រមទាំងម៉ាស៊ីនមេ MCP ដែលអ្នកកំណត់។ ឧបករណ៍អ៊ីនធឺណិតបិទរហូតដល់អ្នកបើក ហើយរាល់ការហៅត្រូវបានបង្ហាញ។",
-  "landing.feature.publish.title": "ផ្សព្វផ្សាយបូតដោយកូដមួយបន្ទាត់",
+  "landing.feature.publish.title": "ដាក់បង្កប់គ្រប់ទីកន្លែង",
   "landing.feature.publish.body":
     "បង្កើតបូតពីឯកសារដែលបានជ្រើស សាកល្បងវាក្នុង playground រួចបិទភ្ជាប់ស្លាក script មួយលើគេហទំព័រណាមួយ ដើម្បីបន្ថែមប៊ូតុងជជែក។",
 
   "landing.how.eyebrow": "របៀបដំណើរការ",
-  "landing.how.title": "បីជំហាន ទាំងអស់នៅលើម៉ាស៊ីនរបស់អ្នក។",
+  "landing.how.title": "បួនជំហាន ទាំងអស់នៅលើម៉ាស៊ីនរបស់អ្នក។",
   "landing.how.step1.title": "បន្ថែមឯកសារ PDF",
   "landing.how.step1.body": "បង្ហោះ PDF ដែលមានអត្ថបទ។ ឯកសារនីមួយៗត្រូវបានរៀបចំលិបិក្រមក្នុងម៉ាស៊ីន ហើយសម្គាល់ថា រួចរាល់ នៅពេលអាចស្វែងរកបាន។",
   "landing.how.step2.title": "សួរជាភាសាធម្មតា",
   "landing.how.step2.body": "ម៉ូដែលក្នុង Ollama ឆ្លើយតាមកថាខណ្ឌដែលរកឃើញក្នុងឯកសាររបស់អ្នក ហើយបង្ហាញចម្លើយខណៈពេលវាកំពុងសរសេរ។",
-  "landing.how.step3.title": "ផ្ទៀងផ្ទាត់ រួចចែករំលែក",
-  "landing.how.step3.body": "បើកប្រភពណាមួយដើម្បីមើលកថាខណ្ឌ និងទំព័រ PDF។ នៅពេលបូតឆ្លើយបានល្អ ផ្សព្វផ្សាយវាលើគេហទំព័ររបស់អ្នក។",
+  "landing.how.step3.title": "ផ្ទៀងផ្ទាត់រាល់ប្រភព",
+  "landing.how.step3.body": "បើកប្រភពណាមួយដើម្បីអានកថាខណ្ឌពិតប្រាកដ និងមើលទំព័រ PDF ដែលបន្លិចកថាខណ្ឌនោះ។",
+  "landing.how.step4.title": "ផ្សព្វផ្សាយបូត",
+  "landing.how.step4.body": "នៅពេលបូតឆ្លើយបានល្អ បិទភ្ជាប់ស្លាក script មួយលើគេហទំព័ររបស់អ្នក ដើម្បីបន្ថែមប៊ូតុងជជែក។",
+  "landing.mock.ready": "រួចរាល់",
+  "landing.mock.active": "សកម្ម",
+  "landing.mock.question": "តើការធានាគ្របដណ្តប់អ្វីខ្លះ?",
+  "landing.mock.answer": "គ្រឿងបន្លាស់ និងកម្លាំងពលកម្មរយៈពេលពីរឆ្នាំគិតពីថ្ងៃទិញ [SOURCE 1]។",
+  "landing.mock.page": "ទំព័រ 12",
 
   "landing.security.eyebrow": "ឯកជនភាព និងការដាក់ឱ្យប្រើ",
   "landing.security.title": "ច្បាស់លាស់អំពីកន្លែងដែលទិន្នន័យរបស់អ្នកទៅ។",
+  "landing.privacy.computer": "កុំព្យូទ័ររបស់អ្នក",
+  "landing.privacy.cloud": "គ្មាន AI លើពពក",
+  "landing.privacy.diagram": "អ្វីៗទាំងអស់ដំណើរការលើកុំព្យូទ័ររបស់អ្នកផ្ទាល់",
   "landing.security.local.title": "ឯកសាររបស់អ្នកនៅលើម៉ាស៊ីនរបស់អ្នក។",
   "landing.security.local.body": "PDF អត្ថបទដែលបានទាញយក embedding សំណួរ និងចម្លើយ ត្រូវបានរក្សាទុកក្នុងម៉ាស៊ីន ហើយម៉ូដែលដំណើរការលើឧបករណ៍របស់អ្នកផ្ទាល់។",
   "landing.security.publish.title": "ការផ្សព្វផ្សាយគឺស្រេចចិត្ត។",
@@ -210,6 +240,16 @@ export const landingKm: Record<string, string> = {
   "landing.security.capacity.body": "អ្នកទស្សនាទាំងអស់របស់បូតប្រើម៉ាស៊ីនមេ និង Ollama តែមួយ ដូច្នេះពេលមមាញឹកត្រូវបានកំណត់ មិនមែនពង្រីកទេ។",
   "landing.security.internet.title": "ឧបករណ៍អ៊ីនធឺណិតគឺស្រេចចិត្ត។",
   "landing.security.internet.body": "គ្មានអ្វីចេញទៅអ៊ីនធឺណិតទេ លុះត្រាតែអ្នកបើកឧបករណ៍អ៊ីនធឺណិត ហើយចម្លើយដែលបានប្រើវាត្រូវបានសម្គាល់។",
+
+  "landing.embed.eyebrow": "ដាក់បង្កប់",
+  "landing.embed.title": "កូដមួយបន្ទាត់លើគេហទំព័ររបស់អ្នក។",
+  "landing.embed.body": "បិទភ្ជាប់ស្លាក script ហើយប៊ូតុងជជែកនឹងឆ្លើយអ្នកទស្សនាតាមឯកសារដែលអ្នកបានជ្រើស ជាមួយប្រភព។",
+  "landing.embed.code": "គេហទំព័ររបស់អ្នក",
+  "landing.embed.widget.label": "ឧទាហរណ៍ផ្ទាំងជជែក",
+  "landing.embed.widget.title": "សួរឯកសាររបស់យើង",
+  "landing.embed.widget.q": "តើអ្នកដឹកជញ្ជូនទៅសៀមរាបទេ?",
+  "landing.embed.widget.a": "បាទ ការបញ្ជាទិញទៅសៀមរាបមកដល់ក្នុងរយៈពេល ២ ដល់ ៣ ថ្ងៃ [SOURCE 1]។",
+  "landing.embed.widget.input": "សួរសំណួរ…",
 
   "landing.faq.eyebrow": "សំណួរញឹកញាប់",
   "landing.faq.title": "សំណួរ និងចម្លើយដោយត្រង់ៗ។",

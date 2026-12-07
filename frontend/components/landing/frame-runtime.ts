@@ -239,7 +239,7 @@ export function startScrubber(opts: ScrubberOptions): (() => void) | null {
       const chapter = manifest.chapters[i];
       const direction = progress < (chapter.from + chapter.to) / 2 ? 1 : -1;
       el.style.opacity = o.toFixed(3);
-      el.style.transform = `translate3d(0, ${(direction * (1 - o) * 14).toFixed(1)}px, 0)`;
+      el.style.transform = `translate3d(0, ${(direction * (1 - o) * 20).toFixed(1)}px, 0)`;
     });
     if (actions) actions.inert = (opacities[0] ?? 0) < 0.5;
   }

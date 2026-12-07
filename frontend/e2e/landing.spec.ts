@@ -27,6 +27,8 @@ test("desktop: scrolling scrubs frames and changes chapters", async ({ page }) =
   await expect(story(page)).toHaveAttribute("data-mode", "scrub");
   await expect(story(page)).toHaveAttribute("data-set", "desktop");
   await expect.poll(() => frames.some((u) => u.includes("/desktop/frame-0001.webp"))).toBe(true);
+  const nav = page.getByRole("banner").getByRole("navigation").first();
+  await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "location");
 
   await scrollToProgress(page, 0.62);
   await expect.poll(async () => Number(await story(page).getAttribute("data-frame-index"))).toBeGreaterThan(100);
@@ -34,6 +36,8 @@ test("desktop: scrolling scrubs frames and changes chapters", async ({ page }) =
   await expect.poll(async () => Number(await retrieve.evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
   expect(Number(await page.locator('[data-chapter="hero"]').evaluate((el) => getComputedStyle(el).opacity))).toBe(0);
   await noHorizontalOverflow(page);
+  await page.locator("#features").evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+  await expect(nav.getByRole("link", { name: "Features" })).toHaveAttribute("aria-current", "location");
 });
 
 test("header call to action follows the sign-in state", async ({ page }) => {
@@ -41,8 +45,11 @@ test("header call to action follows the sign-in state", async ({ page }) => {
     route.fulfill({ json: { signedIn: false, registrationOpen: true, emailEnabled: false } }),
   );
   await page.goto("/");
-  await expect(page.getByRole("banner").getByTestId("auth-cta")).toHaveAttribute("href", "/login");
-  await expect(page.locator('[data-testid="auth-cta"][href="/register"]').first()).toBeAttached(); // hero: Create account
+  const banner = page.getByRole("banner");
+  await expect(banner.getByTestId("auth-cta")).toHaveAttribute("href", "/register"); // Get started
+  await expect(banner.getByTestId("auth-cta")).toHaveText("Get started");
+  await expect(banner.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+  await expect(page.getByTestId("scroll-story").getByTestId("auth-cta")).toHaveText("Create account");
   await page.unroute("**/api/auth/state");
   await page.route("**/api/auth/state", (route) =>
     route.fulfill({ json: { signedIn: true, registrationOpen: true, emailEnabled: false } }),
@@ -57,7 +64,7 @@ test("header call to action follows the sign-in state", async ({ page }) => {
 
 test("language switch changes the hero headline", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Language/ }).click();
+  await page.getByRole("banner").getByRole("button", { name: /Language/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("ឯកសាររបស់អ្នក");
   await expect(page.locator("html")).toHaveAttribute("lang", "km");
 });

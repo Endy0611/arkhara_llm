@@ -1,7 +1,11 @@
-import { Code2, FileSearch, HardDrive, Languages, Search, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowUp, CloudOff, Code2, FileSearch, FileText, HardDrive, Languages, Laptop, Plus, type LucideIcon } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { AppLogoMark } from "@/components/layout/app-logo";
+import { ThemeToggleButton } from "@/components/layout/theme-toggle";
 import { AuthCta } from "@/components/landing/auth-cta";
+import { LanguageButton } from "@/components/landing/landing-header";
+import { HowSteps } from "@/components/landing/landing-motion";
 import { LANDING_SECTIONS } from "@/components/landing/nav";
 import { T } from "@/components/landing/t";
 import type { MessageKey } from "@/lib/i18n";
@@ -9,21 +13,23 @@ import type { MessageKey } from "@/lib/i18n";
 const FEATURES: [icon: LucideIcon, key: string][] = [
   [HardDrive, "private"],
   [FileSearch, "citations"],
-  [Search, "hybrid"],
-  [Languages, "khmer"],
-  [Wrench, "tools"],
+  [FileText, "pdf"],
   [Code2, "publish"],
+  [Languages, "khmer"],
 ];
 
-const k = (key: string) => key as MessageKey;
+const SNIPPET = '<script\n  src="…/widget.js"\n  data-key="…"\n  async\n></script>';
 
-function SectionHead({ id, eyebrow, title, children }: { id: string; eyebrow: MessageKey; title: MessageKey; children?: React.ReactNode }) {
+const k = (key: string) => key as MessageKey;
+const stagger = (i: number) => ({ "--i": i }) as CSSProperties;
+
+function SectionHead({ id, eyebrow, title, children }: { id: string; eyebrow: MessageKey; title: MessageKey; children?: ReactNode }) {
   return (
     <div className="reveal min-w-0">
-      <p className="eyebrow text-primary">
+      <p className="eyebrow">
         <T k={eyebrow} />
       </p>
-      <h2 id={id} className="mt-3 text-[clamp(2rem,1.4rem+2.4vw,3.25rem)] leading-[1.08] font-semibold text-balance">
+      <h2 id={id} className="l-h2">
         <T k={title} />
       </h2>
       {children}
@@ -31,115 +37,188 @@ function SectionHead({ id, eyebrow, title, children }: { id: string; eyebrow: Me
   );
 }
 
+function FeatureExtra({ name }: { name: string }) {
+  if (name === "private")
+    return (
+      <p className="l-chips" aria-hidden>
+        <span className="l-pill-active">
+          <T k="landing.mock.active" />
+        </span>
+        <span className="l-chip">qwen3:8b</span>
+        <span className="l-chip">embeddinggemma</span>
+      </p>
+    );
+  if (name === "citations")
+    return (
+      <p className="l-chips" aria-hidden>
+        <span className="l-cite">[SOURCE 1]</span>
+        <span className="l-chip">
+          <T k="landing.feature.citations.chip" />
+        </span>
+      </p>
+    );
+  if (name === "pdf")
+    return (
+      <p className="l-chips" aria-hidden>
+        <span className="l-chip">PDF · 20 MB</span>
+      </p>
+    );
+  if (name === "publish") return <code className="l-code-inline" aria-hidden>{'<script src="…/widget.js" async>'}</code>;
+  return (
+    <p className="l-chips" aria-hidden>
+      <span className="l-chip">EN</span>
+      <span className="l-chip">ខ្មែរ</span>
+    </p>
+  );
+}
+
 export function Features() {
   return (
-    <section id="features" aria-labelledby="features-title" className="mx-auto w-full max-w-7xl px-4 py-24 sm:px-6 lg:py-32">
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-20">
-        <div className="self-start lg:sticky lg:top-28">
-          <SectionHead id="features-title" eyebrow="landing.features.eyebrow" title="landing.features.title">
-            <p className="mt-5 max-w-md text-muted-foreground leading-relaxed">
-              <T k="landing.features.intro" />
+    <section id="features" aria-labelledby="features-title" className="l-section">
+      <SectionHead id="features-title" eyebrow="landing.features.eyebrow" title="landing.features.title">
+        <p className="l-lead">
+          <T k="landing.features.intro" />
+        </p>
+      </SectionHead>
+      <ul className="l-bento" data-testid="feature-list">
+        {FEATURES.map(([Icon, name], i) => (
+          <li key={name} className="l-card l-glass l-lift reveal" style={stagger(i)}>
+            <span className="l-icon" aria-hidden>
+              <Icon />
+            </span>
+            <h3 className="l-h3">
+              <T k={k(`landing.feature.${name}.title`)} />
+            </h3>
+            <p className="l-card-body">
+              <T k={k(`landing.feature.${name}.body`)} />
             </p>
-          </SectionHead>
-        </div>
-        <ul className="divide-y border-y" data-testid="feature-list">
-          {FEATURES.map(([Icon, key]) => (
-            <li key={key} className="reveal grid gap-4 py-7 sm:grid-cols-[2.75rem_minmax(0,1fr)] sm:gap-6 sm:py-8">
-              <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary" aria-hidden>
-                <Icon className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-lg font-semibold">
-                  <T k={k(`landing.feature.${key}.title`)} />
-                </h3>
-                <p className="mt-2 max-w-2xl text-muted-foreground leading-relaxed">
-                  <T k={k(`landing.feature.${key}.body`)} />
-                </p>
-                {key === "citations" ? (
-                  <p className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium" aria-hidden>
-                    <span className="rounded-md bg-highlight/15 px-2 py-1 font-mono text-highlight-foreground">[SOURCE 1]</span>
-                    <span className="rounded-md border px-2 py-1">
-                      <T k="landing.feature.citations.chip" />
-                    </span>
-                  </p>
-                ) : null}
-                {key === "publish" ? (
-                  <code className="mt-4 block overflow-x-auto rounded-lg border bg-muted/60 px-3 py-2 font-mono text-xs text-muted-foreground" aria-hidden>
-                    {'<script src="…/widget.js" data-key="…" async></script>'}
-                  </code>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+            <FeatureExtra name={name} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
 export function HowItWorks() {
   return (
-    <section id="how" aria-labelledby="how-title" className="border-y bg-muted/40">
-      <div className="mx-auto w-full max-w-7xl px-4 py-24 sm:px-6 lg:py-36">
-        <SectionHead id="how-title" eyebrow="landing.how.eyebrow" title="landing.how.title" />
-        <ol className="mt-16 grid gap-12 md:grid-cols-3 md:gap-10">
-          {[1, 2, 3].map((n) => (
-            <li key={n} className="reveal min-w-0 border-t border-foreground/15 pt-6">
-              <span className="block font-mono text-sm text-primary" aria-hidden>
-                0{n}
-              </span>
-              <h3 className="mt-6 text-2xl font-semibold">
-                <T k={k(`landing.how.step${n}.title`)} />
-              </h3>
-              <p className="mt-3 text-muted-foreground leading-relaxed">
-                <T k={k(`landing.how.step${n}.body`)} />
-              </p>
-            </li>
-          ))}
-        </ol>
-      </div>
+    <section id="how" aria-labelledby="how-title" className="l-section">
+      <SectionHead id="how-title" eyebrow="landing.how.eyebrow" title="landing.how.title" />
+      <HowSteps />
     </section>
   );
 }
 
 export function Security() {
   return (
-    <section id="security" aria-labelledby="security-title" className="mx-auto w-full max-w-7xl px-4 py-24 sm:px-6 lg:py-32">
-      <SectionHead id="security-title" eyebrow="landing.security.eyebrow" title="landing.security.title" />
-      <dl className="mt-12 grid overflow-hidden rounded-2xl border bg-card sm:grid-cols-2">
-        {["local", "publish", "capacity", "internet"].map((key, i) => (
-          <div
-            key={key}
-            className={`reveal min-w-0 p-6 sm:p-8 ${i > 0 ? "border-t" : ""} ${i === 1 ? "sm:border-t-0" : ""} ${i % 2 === 1 ? "sm:border-l" : ""}`}
-          >
-            <dt className="font-semibold">
-              <T k={k(`landing.security.${key}.title`)} />
-            </dt>
-            <dd className="mt-2 text-muted-foreground leading-relaxed">
-              <T k={k(`landing.security.${key}.body`)} />
-            </dd>
+    <section id="security" aria-labelledby="security-title" className="l-section">
+      <div className="l-privacy">
+        <div className="min-w-0">
+          <SectionHead id="security-title" eyebrow="landing.security.eyebrow" title="landing.security.title" />
+          <dl className="l-facts">
+            {["local", "publish", "capacity", "internet"].map((key, i) => (
+              <div key={key} className="l-fact l-glass l-lift reveal" style={stagger(i)}>
+                <dt className="l-fact-title">
+                  <T k={k(`landing.security.${key}.title`)} />
+                </dt>
+                <dd className="l-fact-body">
+                  <T k={k(`landing.security.${key}.body`)} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <figure className="l-diagram l-glass reveal">
+          <div className="l-diagram-machine">
+            <p className="l-diagram-label">
+              <Laptop aria-hidden />
+              <T k="landing.privacy.computer" />
+            </p>
+            <ul className="l-diagram-nodes" aria-hidden>
+              {["PDF", "Ollama", "ChromaDB", "SQLite"].map((node) => (
+                <li key={node}>{node}</li>
+              ))}
+            </ul>
           </div>
-        ))}
-      </dl>
+          <p className="l-diagram-cloud">
+            <CloudOff aria-hidden />
+            <T k="landing.privacy.cloud" />
+          </p>
+          <figcaption className="l-diagram-caption">
+            <T k="landing.privacy.diagram" />
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+  );
+}
+
+export function Embed() {
+  return (
+    <section id="embed" aria-labelledby="embed-title" className="l-section">
+      <SectionHead id="embed-title" eyebrow="landing.embed.eyebrow" title="landing.embed.title">
+        <p className="l-lead">
+          <T k="landing.embed.body" />
+        </p>
+      </SectionHead>
+      <div className="l-embed">
+        <div className="l-code reveal">
+          <p className="l-code-bar">
+            <span aria-hidden />
+            <span aria-hidden />
+            <span aria-hidden />
+            <T k="landing.embed.code" />
+          </p>
+          <pre className="l-code-block">{SNIPPET}</pre>
+        </div>
+        <figure className="l-widget l-glass reveal" style={stagger(1)}>
+          <figcaption className="sr-only">
+            <T k="landing.embed.widget.label" />
+          </figcaption>
+          <div className="l-widget-head">
+            <AppLogoMark className="size-7" />
+            <strong>
+              <T k="landing.embed.widget.title" />
+            </strong>
+            <span className="l-pill-active">
+              <T k="landing.mock.active" />
+            </span>
+          </div>
+          <div className="l-widget-body">
+            <p className="l-bubble l-bubble-user">
+              <T k="landing.embed.widget.q" />
+            </p>
+            <p className="l-bubble">
+              <T k="landing.embed.widget.a" />
+            </p>
+          </div>
+          <div className="l-widget-input" aria-hidden>
+            <T k="landing.embed.widget.input" />
+            <span className="l-widget-send">
+              <ArrowUp />
+            </span>
+          </div>
+        </figure>
+      </div>
     </section>
   );
 }
 
 export function Faq() {
   return (
-    <section id="faq" aria-labelledby="faq-title" className="mx-auto w-full max-w-7xl px-4 pb-24 sm:px-6 lg:pb-32">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-20">
+    <section id="faq" aria-labelledby="faq-title" className="l-section">
+      <div className="l-faq-grid">
         <SectionHead id="faq-title" eyebrow="landing.faq.eyebrow" title="landing.faq.title" />
-        <div className="divide-y border-y" data-testid="faq">
+        <div className="l-faq" data-testid="faq">
           {[1, 2, 3, 4, 5, 6].map((n) => (
-            <details key={n} className="group py-1">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md py-4 text-left text-[1.05rem] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+            <details key={n} className="l-faq-item l-glass">
+              <summary className="l-faq-q">
                 <T k={k(`landing.faq.q${n}`)} />
-                <span className="text-xl leading-none text-muted-foreground transition-transform group-open:rotate-45" aria-hidden>
-                  +
+                <span className="l-faq-icon" aria-hidden>
+                  <Plus />
                 </span>
               </summary>
-              <p className="max-w-2xl pb-5 text-muted-foreground leading-relaxed">
+              <p className="l-faq-a">
                 <T k={k(`landing.faq.a${n}`)} />
               </p>
             </details>
@@ -152,21 +231,17 @@ export function Faq() {
 
 export function FinalCta() {
   return (
-    <section aria-labelledby="final-title" className="app-backdrop border-t">
-      <div className="reveal mx-auto flex w-full max-w-3xl flex-col items-center px-4 py-28 text-center sm:px-6 lg:py-36">
-        <AppLogoMark className="size-11" />
-        <h2 id="final-title" className="mt-8 text-[clamp(2.25rem,1.5rem+3vw,3.75rem)] leading-[1.05] font-semibold text-balance">
+    <section aria-labelledby="final-title" className="l-section">
+      <div className="l-final reveal">
+        <h2 id="final-title" className="l-final-title">
           <T k="landing.final.title" />
         </h2>
-        <p className="mt-5 max-w-lg text-lg text-muted-foreground">
+        <p className="l-final-body">
           <T k="landing.final.body" />
         </p>
-        <div className="mt-9 flex flex-wrap justify-center gap-3">
-          <AuthCta size="lg" arrow register />
-          <a
-            href="#faq"
-            className="inline-flex h-11 items-center rounded-xl border bg-background px-5 text-[0.95rem] font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
+        <div className="l-final-actions">
+          <AuthCta size="lg" arrow register pill="light" />
+          <a href="#faq" className="l-btn l-btn-ghost">
             <T k="landing.cta.faq" />
           </a>
         </div>
@@ -177,36 +252,40 @@ export function FinalCta() {
 
 export function LandingFooter() {
   return (
-    <footer className="border-t">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-start md:justify-between">
+    <footer className="l-footer-wrap">
+      <div className="l-footer l-glass">
         <div className="min-w-0">
-          <p className="flex items-center gap-2.5 font-semibold">
+          <p className="l-footer-brand">
             <AppLogoMark className="size-7" />
             អក្ខរា
           </p>
-          <p className="mt-3 text-sm text-muted-foreground">
+          <p className="l-footer-note">
             <T k="landing.footer.tagline" />
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="l-footer-note">
             <T k="landing.footer.note" />
           </p>
         </div>
         <nav aria-label="Footer">
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <ul className="l-footer-links">
             {LANDING_SECTIONS.map(([id, label]) => (
               <li key={id}>
-                <a href={`#${id}`} className="rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                <a href={`#${id}`}>
                   <T k={label} />
                 </a>
               </li>
             ))}
             <li>
-              <a href="#main" className="rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+              <a href="#main">
                 <T k="landing.footer.top" />
               </a>
             </li>
           </ul>
         </nav>
+        <div className="l-footer-tools">
+          <LanguageButton />
+          <ThemeToggleButton />
+        </div>
       </div>
     </footer>
   );

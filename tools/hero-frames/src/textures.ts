@@ -2,9 +2,15 @@
 import * as THREE from 'three';
 import { clamp, lin, mulberry32, ramp, easeOutBack } from './util';
 
-export const BLUE = '#3b9ad9';
-export const ORANGE = '#f2a65a';
-export const BG = '#0f1318';
+// "Frosted glass in a misty sky" palette.
+export const BLUE = '#3B82F6';
+export const ROYAL = '#1F5FE0';
+export const ORANGE = '#F2A65A'; // only the highlighted passage and the citation link
+export const GREEN = '#34C759'; // tiny "active" dots only
+export const NAVY = '#0B2545';
+export const SKY_TOP = '#D6E6F0';
+export const SKY_BOT = '#9DB9CE';
+export const ink = (a: number) => `rgba(11,37,69,${a})`;
 
 export function makeCanvas(w: number, h: number) {
   const c = document.createElement('canvas');
@@ -72,6 +78,78 @@ export function dotTexture() {
   return toTexture(c, false);
 }
 
+/**
+ * Sky backdrop: vertical gradient, a few large blurred light blobs (bokeh) and haze thickening toward the bottom.
+ * `blurred` returns a heavily pre-blurred copy that the glass shader samples as its "backdrop" (fake transmission).
+ */
+export function backgroundTexture(blurred = false) {
+  const S = 1024;
+  const { c, ctx } = makeCanvas(S, S);
+  const g = ctx.createLinearGradient(0, 0, 0, S);
+  g.addColorStop(0, SKY_TOP);
+  g.addColorStop(0.55, '#BCD2E1');
+  g.addColorStop(1, SKY_BOT);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  const rnd = mulberry32(9090);
+  const blobs: [number, number, number, number][] = [
+    [0.18, 0.12, 0.34, 0.55],
+    [0.78, 0.2, 0.3, 0.45],
+    [0.6, 0.55, 0.22, 0.28],
+    [0.95, 0.62, 0.26, 0.3],
+    [0.32, 0.7, 0.24, 0.22],
+  ];
+  for (const [bx, by, br, ba] of blobs) {
+    const x = bx * S + (rnd() - 0.5) * 30;
+    const y = by * S + (rnd() - 0.5) * 30;
+    const rg = ctx.createRadialGradient(x, y, 0, x, y, br * S);
+    rg.addColorStop(0, `rgba(255,255,255,${ba})`);
+    rg.addColorStop(0.5, `rgba(255,255,255,${ba * 0.35})`);
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, S, S);
+  }
+  const hz = ctx.createLinearGradient(0, S * 0.55, 0, S);
+  hz.addColorStop(0, 'rgba(226,236,244,0)');
+  hz.addColorStop(1, 'rgba(226,236,244,0.42)');
+  ctx.fillStyle = hz;
+  ctx.fillRect(0, 0, S, S);
+  if (!blurred) return toTexture(c);
+  const b = makeCanvas(256, 256);
+  b.ctx.filter = 'blur(10px)';
+  b.ctx.drawImage(c, -16, -16, 288, 288);
+  const t = toTexture(b.c);
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  return t;
+}
+
+/** pre-blurred frosted card sprite (fake depth of field for far / near decorative cards) */
+export function blurCardTexture(blurPx: number) {
+  const W = 256;
+  const H = 340;
+  const src = makeCanvas(W, H);
+  const x = src.ctx;
+  x.fillStyle = 'rgba(255,255,255,0.82)';
+  rr(x, 40, 40, W - 80, H - 80, 14);
+  x.fill();
+  x.strokeStyle = 'rgba(255,255,255,1)';
+  x.lineWidth = 3;
+  x.stroke();
+  x.fillStyle = 'rgba(31,95,224,0.55)';
+  rr(x, 62, 64, 22, 22, 6);
+  x.fill();
+  for (let i = 0; i < 9; i++) {
+    x.fillStyle = ink(i % 4 === 0 ? 0.32 : 0.18);
+    rr(x, 62, 104 + i * 18, (W - 124) * (i % 4 === 3 ? 0.55 : 0.92), 6, 3);
+    x.fill();
+  }
+  const out = makeCanvas(W, H);
+  out.ctx.filter = `blur(${blurPx}px)`;
+  out.ctx.drawImage(src.c, 0, 0);
+  return toTexture(out.c);
+}
+
 /** subtle perspective grid for the floor */
 export function gridTexture() {
   const { c, ctx } = makeCanvas(1024, 1024);
@@ -103,15 +181,14 @@ export function gridTexture() {
 export const PAGE_W = 512;
 export const PAGE_H = 724;
 
-/** Page of abstract text bars. Three sections (thirds) so a page can split into three clean chunks. */
+/**
+ * Ink layer of a glass page (transparent background; the glass shader supplies the frosted body and rim).
+ * Three sections (thirds) so a page can split into three clean chunks.
+ */
 export function makePageTexture(idx: number, highlight = false) {
   const { c, ctx } = makeCanvas(PAGE_W, PAGE_H);
   const rnd = mulberry32(1000 + idx * 77);
-  const g = ctx.createLinearGradient(0, 0, PAGE_W, PAGE_H);
-  g.addColorStop(0, '#e3eaf2');
-  g.addColorStop(1, '#c4cfdc');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  ctx.clearRect(0, 0, PAGE_W, PAGE_H);
   const x0 = 46;
   const x1 = PAGE_W - 46;
   const tw = x1 - x0;
@@ -123,7 +200,7 @@ export function makePageTexture(idx: number, highlight = false) {
     while (r < rows && y + 6 < yMax) {
       const last = r === rows - 1;
       const w = last ? tw * (0.35 + rnd() * 0.3) : tw * (0.8 + rnd() * 0.2);
-      ctx.fillStyle = 'rgba(52,68,88,0.78)';
+      ctx.fillStyle = ink(0.34 + rnd() * 0.16);
       rr(ctx, x0, y, w, 7, 3.5);
       ctx.fill();
       record?.push(y + 3.5);
@@ -134,38 +211,41 @@ export function makePageTexture(idx: number, highlight = false) {
   };
 
   // section 0: header + intro
-  ctx.fillStyle = BLUE;
+  const hg = ctx.createLinearGradient(x0, 40, x0 + 32, 72);
+  hg.addColorStop(0, BLUE);
+  hg.addColorStop(1, ROYAL);
+  ctx.fillStyle = hg;
   rr(ctx, x0, 40, 32, 32, 9);
   ctx.fill();
-  ctx.fillStyle = '#1d2c3f';
+  ctx.fillStyle = ink(0.78);
   rr(ctx, x0 + 46, 47, 150 + rnd() * 80, 16, 8);
   ctx.fill();
-  ctx.fillStyle = ORANGE;
+  ctx.fillStyle = GREEN;
   ctx.beginPath();
-  ctx.arc(x1 - 10, 56, 8, 0, Math.PI * 2);
+  ctx.arc(x1 - 8, 56, 6, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(40,58,80,0.25)';
+  ctx.fillStyle = ink(0.1);
   ctx.fillRect(x0, 92, tw, 2);
   let y = lineBlock(116, secH - 22, 3);
   y = lineBlock(y + 14, secH - 22, 4);
 
   // section 1: heading, optional figure, text
   const s1 = secH;
-  ctx.fillStyle = '#22344a';
+  ctx.fillStyle = ink(0.7);
   rr(ctx, x0, s1 + 30, 120 + rnd() * 90, 14, 7);
   ctx.fill();
   const rows: number[] = [];
   let yy = s1 + 62;
   if (rnd() > 0.45) {
     const fg = ctx.createLinearGradient(x0, yy, x1, yy + 64);
-    fg.addColorStop(0, '#3b9ad9');
-    fg.addColorStop(1, '#1d3a5c');
+    fg.addColorStop(0, 'rgba(59,130,246,0.55)');
+    fg.addColorStop(1, 'rgba(31,95,224,0.18)');
     ctx.fillStyle = fg;
     rr(ctx, x0, yy, tw, 64, 8);
     ctx.fill();
-    ctx.fillStyle = 'rgba(242,166,90,0.95)';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.beginPath();
-    ctx.arc(x1 - 34, yy + 24, 12, 0, Math.PI * 2);
+    ctx.arc(x1 - 34, yy + 24, 11, 0, Math.PI * 2);
     ctx.fill();
     yy += 82;
   }
@@ -174,12 +254,14 @@ export function makePageTexture(idx: number, highlight = false) {
   if (highlight && rows.length >= 4) {
     const a = rows[Math.min(rows.length, 4) - 2];
     const b = rows[Math.min(rows.length, 4) - 1];
-    ctx.fillStyle = 'rgba(242,166,90,0.5)';
+    ctx.clearRect(x0 - 16, a - 13, tw + 32, b - a + 26);
+    ctx.fillStyle = 'rgba(242,166,90,0.32)';
     rr(ctx, x0 - 8, a - 12, tw + 16, b - a + 24, 8);
     ctx.fill();
     ctx.fillStyle = ORANGE;
-    ctx.fillRect(x0 - 14, a - 12, 4, b - a + 24);
-    ctx.fillStyle = 'rgba(52,68,88,0.9)';
+    rr(ctx, x0 - 14, a - 12, 4, b - a + 24, 2);
+    ctx.fill();
+    ctx.fillStyle = ink(0.72);
     for (const ry of [a, b]) {
       rr(ctx, x0, ry - 3.5, tw * 0.9, 7, 3.5);
       ctx.fill();
@@ -189,14 +271,14 @@ export function makePageTexture(idx: number, highlight = false) {
 
   // section 2: heading, text, footer number
   const s2 = 2 * secH;
-  ctx.fillStyle = '#22344a';
+  ctx.fillStyle = ink(0.7);
   rr(ctx, x0, s2 + 30, 100 + rnd() * 100, 14, 7);
   ctx.fill();
   const y2 = lineBlock(s2 + 62, PAGE_H - 70, 5);
   lineBlock(y2 + 14, PAGE_H - 70, 3);
-  ctx.fillStyle = 'rgba(40,58,80,0.25)';
+  ctx.fillStyle = ink(0.1);
   ctx.fillRect(x0, PAGE_H - 62, tw, 2);
-  ctx.fillStyle = 'rgba(40,58,80,0.8)';
+  ctx.fillStyle = ink(0.55);
   ctx.font = '600 22px "Consolas","Courier New",monospace';
   ctx.textAlign = 'center';
   ctx.fillText(String(idx + 1), PAGE_W / 2, PAGE_H - 28);
@@ -204,40 +286,70 @@ export function makePageTexture(idx: number, highlight = false) {
   return { tex: toTexture(c), hlFrac: hlY / PAGE_H };
 }
 
-/** small pill label such as "p.3" or "#12" */
+/** tiny page glyph (replaces the letter "p" so no words are drawn) */
+function pageGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, col: string) {
+  const w = h * 0.76;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w * 0.65, y);
+  ctx.lineTo(x + w, y + h * 0.28);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fillStyle = col;
+  for (let i = 0; i < 3; i++) ctx.fillRect(x + w * 0.2, y + h * (0.42 + i * 0.17), w * (i === 2 ? 0.38 : 0.6), 2.5);
+}
+
+/** small frosted chip: "p.3" becomes [page glyph]3, "#12" stays a symbol + number */
 export function labelTexture(text: string, tint: string) {
   const { c, ctx } = makeCanvas(160, 64);
-  ctx.fillStyle = 'rgba(14,22,32,0.88)';
+  ctx.fillStyle = 'rgba(255,255,255,0.94)';
   rr(ctx, 4, 4, 152, 56, 28);
   ctx.fill();
   ctx.strokeStyle = tint;
   ctx.lineWidth = 3;
-  ctx.globalAlpha = 0.9;
-  rr(ctx, 4, 4, 152, 56, 28);
+  rr(ctx, 5, 5, 150, 54, 27);
   ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#e9f1f9';
   ctx.font = '700 30px "Consolas","Courier New",monospace';
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 80, 34);
+  if (text.startsWith('p.')) {
+    pageGlyph(ctx, 40, 18, 28, ROYAL);
+    ctx.fillStyle = NAVY;
+    ctx.textAlign = 'left';
+    ctx.fillText(text.slice(2), 76, 34);
+  } else {
+    ctx.fillStyle = ROYAL;
+    ctx.textAlign = 'left';
+    ctx.fillText('#', 34, 34);
+    ctx.fillStyle = NAVY;
+    ctx.fillText(text.slice(1), 58, 34);
+  }
   return toTexture(c);
 }
 
+/** small distance tag at the end of a leader line (raw cosine distance, a plain number) */
 export function tagTexture(text: string) {
   const { c, ctx } = makeCanvas(200, 84);
-  ctx.fillStyle = 'rgba(20,16,10,0.88)';
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
   rr(ctx, 4, 4, 192, 76, 38);
   ctx.fill();
-  ctx.strokeStyle = ORANGE;
-  ctx.lineWidth = 4;
-  rr(ctx, 4, 4, 192, 76, 38);
+  ctx.strokeStyle = ROYAL;
+  ctx.lineWidth = 3;
+  rr(ctx, 5, 5, 190, 74, 37);
   ctx.stroke();
-  ctx.fillStyle = '#ffe3c2';
-  ctx.font = '700 40px "Consolas","Courier New",monospace';
+  ctx.fillStyle = ROYAL;
+  ctx.beginPath();
+  ctx.arc(40, 42, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = NAVY;
+  ctx.font = '700 38px "Consolas","Courier New",monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 100, 44);
+  ctx.fillText(text, 116, 44);
   return toTexture(c);
 }
 
@@ -271,14 +383,14 @@ export const panelChips = { c1: { x: 0, y: 0 }, c2: { x: 0, y: 0 }, c1T: 0, c2T:
 
 function avatar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, spark: boolean) {
   const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 2, x, y, r);
-  g.addColorStop(0, spark ? '#7cc0ee' : '#ffc88d');
-  g.addColorStop(1, spark ? '#2f7fb8' : '#e8873c');
+  g.addColorStop(0, spark ? '#6FA3FA' : '#DCE6F2');
+  g.addColorStop(1, spark ? ROYAL : '#A9BCD0');
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
   if (spark) {
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
     const s = r * 0.55;
     ctx.beginPath();
     ctx.moveTo(x, y - s);
@@ -290,70 +402,52 @@ function avatar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
   }
 }
 
+/** Ink layer of the glass chat panel (the glass shader draws the frosted body). */
 export function drawPanel(ctx: CanvasRenderingContext2D, p: number) {
   const W = PANEL_PX_W;
   const H = PANEL_PX_H;
   ctx.clearRect(0, 0, W, H);
-  // glass body
-  const body = ctx.createLinearGradient(0, 0, W, H);
-  body.addColorStop(0, 'rgba(44,64,90,0.95)');
-  body.addColorStop(1, 'rgba(22,32,46,0.96)');
-  ctx.fillStyle = body;
-  rr(ctx, 8, 8, W - 16, H - 16, 48);
-  ctx.fill();
-  // sheen
-  ctx.save();
-  rr(ctx, 8, 8, W - 16, H - 16, 48);
-  ctx.clip();
-  const sheen = ctx.createLinearGradient(0, 0, W * 0.8, H * 0.6);
-  sheen.addColorStop(0, 'rgba(160,210,255,0.14)');
-  sheen.addColorStop(0.5, 'rgba(160,210,255,0.02)');
-  sheen.addColorStop(1, 'rgba(160,210,255,0)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, W, H);
-  ctx.restore();
-  // border
-  const bd = ctx.createLinearGradient(0, 0, W, H);
-  bd.addColorStop(0, 'rgba(120,190,245,0.75)');
-  bd.addColorStop(0.6, 'rgba(120,190,245,0.25)');
-  bd.addColorStop(1, 'rgba(242,166,90,0.6)');
-  ctx.strokeStyle = bd;
-  ctx.lineWidth = 3;
-  rr(ctx, 8, 8, W - 16, H - 16, 48);
-  ctx.stroke();
 
   // header
   avatar(ctx, 96, 74, 32, true);
-  ctx.fillStyle = 'rgba(235,243,252,0.6)';
+  ctx.fillStyle = GREEN;
+  ctx.beginPath();
+  ctx.arc(120, 98, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = ink(0.72);
   rr(ctx, 148, 50, 200, 20, 10);
   ctx.fill();
-  ctx.fillStyle = 'rgba(235,243,252,0.25)';
+  ctx.fillStyle = ink(0.28);
   rr(ctx, 148, 80, 120, 14, 7);
   ctx.fill();
   for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = i === 0 ? ORANGE : 'rgba(235,243,252,0.28)';
+    ctx.fillStyle = ink(0.2);
     ctx.beginPath();
-    ctx.arc(W - 92 + i * 30, 74, 8, 0, Math.PI * 2);
+    ctx.arc(W - 92 + i * 30, 74, 7, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillStyle = ink(0.08);
   ctx.fillRect(40, 132, W - 80, 2);
 
-  // user bubble
+  // user bubble (royal blue)
   const u = ramp(p, 0.712, 0.738);
   if (u > 0.01) {
     ctx.save();
     ctx.globalAlpha = u;
     const ux = W - 480 + (1 - u) * 40;
-    const ug = ctx.createLinearGradient(ux, 0, ux + 420, 0);
-    ug.addColorStop(0, '#f6b878');
-    ug.addColorStop(1, '#e48a3c');
+    const ug = ctx.createLinearGradient(ux, 168, ux + 420, 264);
+    ug.addColorStop(0, BLUE);
+    ug.addColorStop(1, ROYAL);
     ctx.fillStyle = ug;
     rr(ctx, ux, 168, 420, 96, 34);
     ctx.fill();
-    ctx.fillStyle = 'rgba(45,25,8,0.75)';
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
     rr(ctx, ux + 34, 192, 300, 14, 7);
     ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
     rr(ctx, ux + 34, 222, 190, 14, 7);
     ctx.fill();
     ctx.restore();
@@ -380,7 +474,7 @@ export function drawPanel(ctx: CanvasRenderingContext2D, p: number) {
         const f = clamp(shown - k);
         if (f <= 0) break;
         const w = lines[li][wi] * (f < 1 ? f : 1);
-        ctx.fillStyle = 'rgba(232,240,250,0.82)';
+        ctx.fillStyle = ink(li === 0 ? 0.66 : 0.46 + ((k * 7) % 5) * 0.03);
         rr(ctx, x, ly, w, 20, 10);
         ctx.fill();
         x += lines[li][wi] + 18;
@@ -393,15 +487,15 @@ export function drawPanel(ctx: CanvasRenderingContext2D, p: number) {
           const ch = 36 * pop;
           const cx = x + 4;
           const cy = ly + 10 - ch / 2;
-          ctx.fillStyle = 'rgba(59,154,217,0.28)';
+          ctx.fillStyle = 'rgba(59,130,246,0.16)';
           rr(ctx, cx, cy, cw, ch, ch / 2);
           ctx.fill();
-          ctx.strokeStyle = BLUE;
+          ctx.strokeStyle = ROYAL;
           ctx.lineWidth = 2.5;
           rr(ctx, cx, cy, cw, ch, ch / 2);
           ctx.stroke();
           if (pop > 0.6) {
-            ctx.fillStyle = '#cfe8fb';
+            ctx.fillStyle = ROYAL;
             ctx.font = '700 24px "Consolas","Courier New",monospace';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -429,7 +523,7 @@ export function drawPanel(ctx: CanvasRenderingContext2D, p: number) {
           const inLine = Math.floor(shown - c);
           for (let wi = 0; wi < inLine; wi++) x += lines[li][wi] + 18;
           x += lines[li][inLine] * (shown - c - inLine);
-          ctx.fillStyle = ORANGE;
+          ctx.fillStyle = ROYAL;
           ctx.globalAlpha = 0.75 + 0.25 * Math.sin(p * 900);
           rr(ctx, x + 8, 314 + li * 54, 10, 28, 4);
           ctx.fill();
@@ -440,24 +534,23 @@ export function drawPanel(ctx: CanvasRenderingContext2D, p: number) {
       }
     }
   }
-  panelChips.c1T = panelChips.c1T;
 
   // input bar
-  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
   rr(ctx, 56, H - 150, W - 112, 78, 39);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.strokeStyle = ink(0.12);
   ctx.lineWidth = 2;
   rr(ctx, 56, H - 150, W - 112, 78, 39);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(235,243,252,0.2)';
+  ctx.fillStyle = ink(0.18);
   rr(ctx, 100, H - 121, 220, 18, 9);
   ctx.fill();
-  ctx.fillStyle = ORANGE;
+  ctx.fillStyle = ROYAL;
   ctx.beginPath();
   ctx.arc(W - 118, H - 111, 28, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#2a1706';
+  ctx.strokeStyle = '#FFFFFF';
   ctx.lineWidth = 5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -475,138 +568,132 @@ export function drawPanel(ctx: CanvasRenderingContext2D, p: number) {
 export const BROWSER_PX_W = 1472;
 export const BROWSER_PX_H = 928;
 
+/** Ink layer of the glass website mock-up (abstract, no words). */
 export function makeBrowserTexture() {
   const W = BROWSER_PX_W;
   const H = BROWSER_PX_H;
   const { c, ctx } = makeCanvas(W, H);
   const rnd = mulberry32(777);
-  // window
-  const body = ctx.createLinearGradient(0, 0, 0, H);
-  body.addColorStop(0, '#2b394a');
-  body.addColorStop(1, '#1d2837');
-  ctx.fillStyle = body;
-  rr(ctx, 6, 6, W - 12, H - 12, 36);
-  ctx.fill();
+  ctx.clearRect(0, 0, W, H);
   // top bar
   ctx.save();
   rr(ctx, 6, 6, W - 12, H - 12, 36);
   ctx.clip();
-  ctx.fillStyle = '#2a3646';
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
   ctx.fillRect(0, 0, W, 92);
+  ctx.fillStyle = ink(0.07);
+  ctx.fillRect(0, 92, W, 2);
   ctx.restore();
-  const dots = [ORANGE, BLUE, '#6d7c8f'];
+  const dots = [ink(0.2), ink(0.2), GREEN];
   dots.forEach((d, i) => {
     ctx.fillStyle = d;
     ctx.beginPath();
-    ctx.arc(62 + i * 40, 49, 11, 0, Math.PI * 2);
+    ctx.arc(62 + i * 40, 49, i === 2 ? 8 : 10, 0, Math.PI * 2);
     ctx.fill();
   });
-  ctx.fillStyle = '#121921';
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
   rr(ctx, 210, 24, W - 420, 50, 25);
   ctx.fill();
   ctx.fillStyle = BLUE;
   ctx.beginPath();
-  ctx.arc(250, 49, 9, 0, Math.PI * 2);
+  ctx.arc(250, 49, 8, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(220,232,246,0.35)';
+  ctx.fillStyle = ink(0.22);
   rr(ctx, 280, 42, 260, 14, 7);
   ctx.fill();
   // nav
-  ctx.fillStyle = BLUE;
+  const lg = ctx.createLinearGradient(70, 134, 118, 182);
+  lg.addColorStop(0, BLUE);
+  lg.addColorStop(1, ROYAL);
+  ctx.fillStyle = lg;
   rr(ctx, 70, 134, 48, 48, 14);
   ctx.fill();
-  ctx.fillStyle = 'rgba(220,232,246,0.5)';
+  ctx.fillStyle = ink(0.7);
   rr(ctx, 134, 150, 120, 16, 8);
   ctx.fill();
   for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = 'rgba(220,232,246,0.28)';
+    ctx.fillStyle = ink(0.28);
     rr(ctx, 700 + i * 130, 150, 90, 14, 7);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(59,154,217,0.9)';
+  ctx.fillStyle = ROYAL;
   rr(ctx, W - 230, 136, 160, 44, 22);
   ctx.fill();
   // hero block
-  ctx.fillStyle = 'rgba(236,244,252,0.92)';
+  ctx.fillStyle = ink(0.82);
   rr(ctx, 70, 270, 560, 44, 22);
   ctx.fill();
+  ctx.fillStyle = ink(0.62);
   rr(ctx, 70, 336, 430, 44, 22);
   ctx.fill();
-  ctx.fillStyle = 'rgba(220,232,246,0.3)';
+  ctx.fillStyle = ink(0.24);
   for (let i = 0; i < 3; i++) {
     rr(ctx, 70, 424 + i * 30, 520 - i * 70, 14, 7);
     ctx.fill();
   }
-  ctx.fillStyle = ORANGE;
+  ctx.fillStyle = ROYAL;
   rr(ctx, 70, 540, 200, 60, 30);
   ctx.fill();
-  ctx.fillStyle = 'rgba(220,232,246,0.18)';
+  ctx.strokeStyle = ink(0.22);
+  ctx.lineWidth = 3;
   rr(ctx, 292, 540, 200, 60, 30);
-  ctx.fill();
+  ctx.stroke();
   // illustration
   const il = ctx.createLinearGradient(780, 250, W - 70, 620);
-  il.addColorStop(0, '#26527c');
-  il.addColorStop(1, '#14283e');
+  il.addColorStop(0, 'rgba(59,130,246,0.32)');
+  il.addColorStop(1, 'rgba(31,95,224,0.1)');
   ctx.fillStyle = il;
   rr(ctx, 780, 250, W - 850, 370, 30);
   ctx.fill();
-  ctx.fillStyle = 'rgba(242,166,90,0.85)';
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.beginPath();
   ctx.arc(1010, 400, 56, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(59,154,217,0.7)';
+  ctx.fillStyle = 'rgba(31,95,224,0.65)';
   rr(ctx, 1100, 470, 230, 24, 12);
   ctx.fill();
-  ctx.fillStyle = 'rgba(220,232,246,0.3)';
+  ctx.fillStyle = ink(0.22);
   rr(ctx, 1100, 520, 160, 18, 9);
   ctx.fill();
   // cards
   for (let i = 0; i < 3; i++) {
     const cx = 70 + i * 450;
-    ctx.fillStyle = '#26323f';
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
     rr(ctx, cx, 676, 420, 190, 26);
     ctx.fill();
-    ctx.fillStyle = i === 1 ? ORANGE : BLUE;
-    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = ink(0.08);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = i === 1 ? ROYAL : 'rgba(59,130,246,0.55)';
     ctx.beginPath();
     ctx.arc(cx + 54, 730, 20, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(220,232,246,0.55)';
+    ctx.fillStyle = ink(0.55);
     rr(ctx, cx + 36, 776, 200 + rnd() * 100, 16, 8);
     ctx.fill();
-    ctx.fillStyle = 'rgba(220,232,246,0.25)';
+    ctx.fillStyle = ink(0.22);
     rr(ctx, cx + 36, 810, 310, 12, 6);
     ctx.fill();
   }
-  // border
-  const bd = ctx.createLinearGradient(0, 0, W, H);
-  bd.addColorStop(0, 'rgba(140,200,250,0.7)');
-  bd.addColorStop(0.5, 'rgba(140,200,250,0.2)');
-  bd.addColorStop(1, 'rgba(242,166,90,0.5)');
-  ctx.strokeStyle = bd;
-  ctx.lineWidth = 3;
-  rr(ctx, 6, 6, W - 12, H - 12, 36);
-  ctx.stroke();
   return toTexture(c);
 }
 
 export function makeBubbleTexture() {
   const { c, ctx } = makeCanvas(256, 256);
   const g = ctx.createLinearGradient(30, 20, 226, 236);
-  g.addColorStop(0, '#6fb8ec');
-  g.addColorStop(1, '#2a74ad');
+  g.addColorStop(0, '#5C9BFA');
+  g.addColorStop(1, ROYAL);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(128, 128, 118, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.arc(128, 128, 116, 0, Math.PI * 2);
+  ctx.arc(128, 128, 115, 0, Math.PI * 2);
   ctx.stroke();
   // speech glyph
-  ctx.fillStyle = 'rgba(255,255,255,0.97)';
+  ctx.fillStyle = 'rgba(255,255,255,0.98)';
   rr(ctx, 64, 74, 128, 86, 30);
   ctx.fill();
   ctx.beginPath();
@@ -615,18 +702,18 @@ export function makeBubbleTexture() {
   ctx.lineTo(122, 158);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#2a74ad';
+  ctx.fillStyle = ROYAL;
   for (let i = 0; i < 3; i++) {
     ctx.beginPath();
     ctx.arc(94 + i * 34, 117, 9, 0, Math.PI * 2);
     ctx.fill();
   }
-  // notification dot
-  ctx.fillStyle = ORANGE;
+  // active dot
+  ctx.fillStyle = GREEN;
   ctx.beginPath();
-  ctx.arc(196, 62, 22, 0, Math.PI * 2);
+  ctx.arc(200, 58, 18, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#1a232e';
+  ctx.strokeStyle = '#FFFFFF';
   ctx.lineWidth = 6;
   ctx.stroke();
   return toTexture(c);
@@ -638,40 +725,28 @@ export const SNIP_PX_W = 1344;
 export const SNIP_PX_H = 168;
 
 const SNIP_TOKENS: [number, string][] = [
-  [64, BLUE],
-  [26, '#6d7c8f'],
-  [190, ORANGE],
-  [26, '#6d7c8f'],
-  [120, '#cfe0f1'],
-  [34, '#6d7c8f'],
-  [270, '#cfe0f1'],
-  [34, '#6d7c8f'],
-  [110, BLUE],
-  [26, '#6d7c8f'],
+  [64, ROYAL],
+  [26, ink(0.3)],
+  [190, BLUE],
+  [26, ink(0.3)],
+  [120, ink(0.7)],
+  [34, ink(0.3)],
+  [270, ink(0.55)],
+  [34, ink(0.3)],
+  [110, ROYAL],
+  [26, ink(0.3)],
 ];
 
+/** Ink layer of the glass snippet bar: "</>" chip, token bars, copy icon, success tick. */
 export function drawSnippet(ctx: CanvasRenderingContext2D, p: number) {
   const W = SNIP_PX_W;
   const H = SNIP_PX_H;
   ctx.clearRect(0, 0, W, H);
-  const g = ctx.createLinearGradient(0, 0, W, 0);
-  g.addColorStop(0, 'rgba(20,28,40,0.96)');
-  g.addColorStop(1, 'rgba(14,20,30,0.96)');
-  ctx.fillStyle = g;
-  rr(ctx, 6, 6, W - 12, H - 12, 40);
-  ctx.fill();
-  const bd = ctx.createLinearGradient(0, 0, W, 0);
-  bd.addColorStop(0, 'rgba(59,154,217,0.9)');
-  bd.addColorStop(1, 'rgba(242,166,90,0.8)');
-  ctx.strokeStyle = bd;
-  ctx.lineWidth = 3;
-  rr(ctx, 6, 6, W - 12, H - 12, 40);
-  ctx.stroke();
   // </> chip
-  ctx.fillStyle = 'rgba(59,154,217,0.22)';
+  ctx.fillStyle = 'rgba(59,130,246,0.14)';
   rr(ctx, 30, 30, 132, 108, 28);
   ctx.fill();
-  ctx.strokeStyle = '#8cc8f2';
+  ctx.strokeStyle = ROYAL;
   ctx.lineWidth = 8;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -702,16 +777,31 @@ export function drawSnippet(ctx: CanvasRenderingContext2D, p: number) {
     x += w + 14;
     acc += w + 14;
   }
-  // copy icon
+  // copy icon -> success tick
   const ci = ramp(p, 0.975, 0.995);
-  ctx.globalAlpha = 0.25 + 0.75 * ci;
-  ctx.strokeStyle = '#cfe0f1';
+  ctx.globalAlpha = 0.3 + 0.7 * (1 - ci);
+  ctx.strokeStyle = ink(0.6);
   ctx.lineWidth = 6;
   rr(ctx, W - 118, 56, 44, 52, 9);
   ctx.stroke();
   rr(ctx, W - 98, 44, 44, 52, 9);
-  ctx.fillStyle = 'rgba(20,28,40,0.96)';
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
   ctx.fill();
   ctx.stroke();
+  ctx.globalAlpha = ci;
+  if (ci > 0.01) {
+    const s = 0.6 + 0.4 * easeOutBack(ci);
+    ctx.fillStyle = GREEN;
+    ctx.beginPath();
+    ctx.arc(W - 86, 84, 30 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(W - 100, 85);
+    ctx.lineTo(W - 90, 95);
+    ctx.lineTo(W - 72, 74);
+    ctx.stroke();
+  }
   ctx.globalAlpha = 1;
 }

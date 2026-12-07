@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 
 import { AuthStateProvider } from "@/components/landing/auth-cta";
 import { LandingHeader, SkipLink } from "@/components/landing/landing-header";
+import { LandingEffects } from "@/components/landing/landing-motion";
 import { ScrollStory } from "@/components/landing/scroll-story";
-import { Faq, Features, FinalCta, HowItWorks, LandingFooter, Security } from "@/components/landing/sections";
+import { Embed, Faq, Features, FinalCta, HowItWorks, LandingFooter, Security } from "@/components/landing/sections";
 import { landingEn } from "@/lib/i18n-landing";
 
 const TITLE = landingEn["landing.meta.title"];
@@ -22,13 +23,15 @@ export default function LandingPage() {
   return (
     <AuthStateProvider>
       <div className="landing overflow-x-clip">
+        <LandingEffects />
         <SkipLink />
         <LandingHeader />
-        <main id="main" tabIndex={-1} className="-mt-14 outline-none">
+        <main id="main" tabIndex={-1} className="outline-none">
           <ScrollStory />
           <Features />
           <HowItWorks />
           <Security />
+          <Embed />
           <Faq />
           <FinalCta />
         </main>
