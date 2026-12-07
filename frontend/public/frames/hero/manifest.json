@@ -3,14 +3,14 @@
   "sets": {
     "desktop": {
       "count": 180,
-      "width": 1600,
-      "height": 900,
+      "width": 1920,
+      "height": 1080,
       "pattern": "/frames/hero/desktop/frame-%04d.webp"
     },
     "mobile": {
       "count": 120,
-      "width": 720,
-      "height": 1280,
+      "width": 1080,
+      "height": 1920,
       "pattern": "/frames/hero/mobile/frame-%04d.webp"
     }
   },

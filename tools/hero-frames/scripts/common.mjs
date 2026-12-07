@@ -5,8 +5,8 @@ export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const outFrames = resolve(root, '../../frontend/public/frames/hero');
 
 export const SETS = {
-  desktop: { width: 1600, height: 900, count: 180, budgetBytes: 9 * 1024 * 1024 },
-  mobile: { width: 720, height: 1280, count: 120, budgetBytes: 4 * 1024 * 1024 },
+  desktop: { width: 1920, height: 1080, count: 180, budgetBytes: 9 * 1024 * 1024 },
+  mobile: { width: 1080, height: 1920, count: 120, budgetBytes: 4 * 1024 * 1024 },
 };
 
 export const CHAPTERS = [
