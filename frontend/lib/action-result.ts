@@ -22,6 +22,18 @@ export function invalid<T = never>(fields: FieldError[], code = "VALIDATION_ERRO
  */
 export async function run<T>(call: () => Promise<T>): Promise<ActionResult<T>> {
   if (!(await requireOwner())) return fail<T>("UNAUTHORIZED");
+  return execute(call);
+}
+
+/** Like run(), for admin-only actions (system settings, tools): a signed-in `user` gets FORBIDDEN. */
+export async function runAdmin<T>(call: () => Promise<T>): Promise<ActionResult<T>> {
+  const session = await requireOwner();
+  if (!session) return fail<T>("UNAUTHORIZED");
+  if (session.role !== "admin") return fail<T>("FORBIDDEN");
+  return execute(call);
+}
+
+async function execute<T>(call: () => Promise<T>): Promise<ActionResult<T>> {
   try {
     return ok(await call());
   } catch (error) {

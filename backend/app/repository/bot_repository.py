@@ -25,10 +25,18 @@ class BotRepository:
     async def get(self, bot_id: str) -> Bot | None:
         return await self._session.get(Bot, bot_id)
 
+    async def get_owned(self, bot_id: str, owner_id: str) -> Bot | None:
+        rows = await self._session.execute(select(Bot).where(Bot.id == bot_id, Bot.owner_id == owner_id))
+        return rows.scalar_one_or_none()
+
+    async def count_for_owner(self, owner_id: str) -> int:
+        result = await self._session.execute(select(func.count()).select_from(Bot).where(Bot.owner_id == owner_id))
+        return int(result.scalar_one())
+
     async def slug_exists(self, slug: str) -> bool:
         return (await self._session.execute(select(Bot.id).where(Bot.slug == slug))).first() is not None
 
-    async def list_summaries(self) -> list[tuple[Bot, int, int]]:
+    async def list_summaries(self, owner_id: str) -> list[tuple[Bot, int, int]]:
         """Each bot with its document count and its visitor-conversation count (playground excluded)."""
         documents = (
             select(BotDocument.bot_id, func.count().label("n")).group_by(BotDocument.bot_id).subquery("documents")
@@ -43,6 +51,7 @@ class BotRepository:
             select(Bot, func.coalesce(documents.c.n, 0), func.coalesce(conversations.c.n, 0))
             .outerjoin(documents, documents.c.bot_id == Bot.id)
             .outerjoin(conversations, conversations.c.bot_id == Bot.id)
+            .where(Bot.owner_id == owner_id)
             .order_by(Bot.updated_at.desc(), Bot.id)
         )
         return [(bot, int(d), int(c)) for bot, d, c in rows.all()]
@@ -62,10 +71,16 @@ class BotRepository:
         self._session.add_all([BotDocument(bot_id=bot_id, document_id=d) for d in document_ids])
 
     async def ready_documents(self, bot_id: str) -> Sequence[Document]:
+        """The bot's READY documents that belong to the bot's owner (never another user's document)."""
         rows = await self._session.execute(
             select(Document)
             .join(BotDocument, BotDocument.document_id == Document.id)
-            .where(BotDocument.bot_id == bot_id, Document.status == STATUS_READY)
+            .join(Bot, Bot.id == BotDocument.bot_id)
+            .where(
+                BotDocument.bot_id == bot_id,
+                Document.status == STATUS_READY,
+                Document.owner_id.is_not_distinct_from(Bot.owner_id),
+            )
         )
         return rows.scalars().all()
 

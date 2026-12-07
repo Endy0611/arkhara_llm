@@ -39,6 +39,7 @@ from app.repository.bot_repository import BotRepository
 from app.repository.conversation_repository import ConversationRepository
 from app.repository.message_repository import MessageRepository
 from app.security.bot_keys import match_key
+from app.security.caller import Caller
 from app.security.origins import normalize_origin
 from app.service.bot_key_service import BotKeyService
 from app.service.chat_service import ChatService, PreparedGeneration
@@ -157,7 +158,7 @@ class BotChatService:
         """Rate limits, then the stored question. Errors raised here become normal JSON responses."""
         lease = self._limiter.admit(bot.id, request.visitor_id, client_ip)
         try:
-            conversation_id = await self._conversation_for(bot.id, request.visitor_id)
+            conversation_id = await self._conversation_for(bot, request.visitor_id)
             prepared = await self._prepare(bot, conversation_id, request.question)
         except BaseException:
             lease.release()
@@ -166,9 +167,9 @@ class BotChatService:
         return self._public_frames(self._chat.stream(prepared), bot.show_sources, lease)
 
     # --- admin playground -----------------------------------------------------------------------------
-    async def start_playground(self, bot_id: str, request: PlaygroundRequest) -> AsyncIterator[str]:
+    async def start_playground(self, caller: Caller, bot_id: str, request: PlaygroundRequest) -> AsyncIterator[str]:
         async with self._sessions() as session:
-            bot = await BotRepository(session).get(bot_id)
+            bot = await BotRepository(session).get_owned(bot_id, caller.user_id)
             if bot is None:
                 raise BotNotFoundError()
             if request.conversation_id is not None:
@@ -181,28 +182,30 @@ class BotChatService:
                     raise ConversationNotFoundError()
                 conversation_id = conversation.id
             else:
-                conversation_id = await self._new_conversation(session, bot_id, PLAYGROUND_VISITOR)
+                conversation_id = await self._new_conversation(session, bot, PLAYGROUND_VISITOR)
         prepared = await self._prepare(bot, conversation_id, request.question)
         return self._playground_frames(self._chat.stream(prepared))
 
     # --- shared ---------------------------------------------------------------------------------------
-    async def _conversation_for(self, bot_id: str, visitor_id: str) -> str:
+    async def _conversation_for(self, bot: Bot, visitor_id: str) -> str:
         async with self._sessions() as session:
-            existing = await ConversationRepository(session).get_for_visitor(bot_id, visitor_id)
+            existing = await ConversationRepository(session).get_for_visitor(bot.id, visitor_id)
             if existing is not None:
                 return existing.id
-            return await self._new_conversation(session, bot_id, visitor_id)
+            return await self._new_conversation(session, bot, visitor_id)
 
     @staticmethod
-    async def _new_conversation(session: AsyncSession, bot_id: str, visitor_id: str) -> str:
+    async def _new_conversation(session: AsyncSession, bot: Bot, visitor_id: str) -> str:
+        """Bot conversations belong to the bot's owner (decision D-32)."""
         now = utc_now()
         conversation = Conversation(
             id=str(uuid.uuid4()),
             title=DEFAULT_CONVERSATION_TITLE,
             created_at=now,
             updated_at=now,
-            bot_id=bot_id,
+            bot_id=bot.id,
             visitor_id=visitor_id,
+            owner_id=bot.owner_id,
         )
         await ConversationRepository(session).add(conversation)
         await session.commit()

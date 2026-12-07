@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Request, Response, UploadFile, status
 
 from app.config.dependencies import (
+    CallerDep,
     ConfigDep,
     get_document_processor,
     get_document_service,
@@ -48,11 +49,12 @@ async def upload(
     processor: ProcessorDep,
     embeddings: EmbeddingsDep,
     config: ConfigDep,
+    caller: CallerDep,
 ) -> UploadResponse:
     limit = config.max_upload_bytes * config.max_upload_files + MULTIPART_OVERHEAD_BYTES
     if int(request.headers.get("content-length") or 0) > limit:
         raise FileTooLargeError("The upload is larger than the allowed total size.")
-    outcome = await service.upload(files)
+    outcome = await service.upload(caller, files)
     if outcome.accepted_ids:
         background.add_task(processor.process_many, outcome.accepted_ids, embeddings)
     return outcome.response
@@ -60,10 +62,14 @@ async def upload(
 
 @router.post("/sample", response_model=UploadResponse, status_code=status.HTTP_200_OK)
 async def add_sample(
-    background: BackgroundTasks, service: DocumentsDep, processor: ProcessorDep, embeddings: EmbeddingsDep
+    background: BackgroundTasks,
+    service: DocumentsDep,
+    processor: ProcessorDep,
+    embeddings: EmbeddingsDep,
+    caller: CallerDep,
 ) -> UploadResponse:
     """Adds the built-in sample PDF through the normal upload path (409 DUPLICATE_DOCUMENT when already added)."""
-    outcome = await service.add_sample()
+    outcome = await service.add_sample(caller)
     if outcome.accepted_ids:
         background.add_task(processor.process_many, outcome.accepted_ids, embeddings)
     return outcome.response
@@ -71,9 +77,13 @@ async def add_sample(
 
 @router.post("/reprocess-all", response_model=ReprocessAllResponse, status_code=status.HTTP_202_ACCEPTED)
 async def reprocess_all(
-    background: BackgroundTasks, service: DocumentsDep, processor: ProcessorDep, embeddings: EmbeddingsDep
+    background: BackgroundTasks,
+    service: DocumentsDep,
+    processor: ProcessorDep,
+    embeddings: EmbeddingsDep,
+    caller: CallerDep,
 ) -> ReprocessAllResponse:
-    queued, skipped = await service.mark_all_for_reprocess()
+    queued, skipped = await service.mark_all_for_reprocess(caller)
     if queued:
         background.add_task(processor.process_many, queued, embeddings)
     return ReprocessAllResponse(queued=len(queued), skipped=skipped)
@@ -82,32 +92,34 @@ async def reprocess_all(
 @router.get("", response_model=DocumentListResponse)
 async def list_documents(
     service: DocumentsDep,
+    caller: CallerDep,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)] = 20,
     search: Annotated[str | None, Query(max_length=SEARCH_QUERY_MAX)] = None,
     status_filter: Annotated[Literal["PROCESSING", "READY", "FAILED"] | None, Query(alias="status")] = None,
 ) -> DocumentListResponse:
-    return await service.list(page, size, search.strip() if search else None, status_filter)
+    return await service.list(caller, page, size, search.strip() if search else None, status_filter)
 
 
 @router.get("/{document_id}", response_model=DocumentResponse)
-async def get_document(document_id: UUID, service: DocumentsDep) -> DocumentResponse:
-    return await service.get(str(document_id))
+async def get_document(document_id: UUID, service: DocumentsDep, caller: CallerDep) -> DocumentResponse:
+    return await service.get(caller, str(document_id))
 
 
 @router.get("/{document_id}/chunks", response_model=ChunkListResponse)
 async def get_chunks(
     document_id: UUID,
     service: DocumentsDep,
+    caller: CallerDep,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)] = 20,
 ) -> ChunkListResponse:
-    return await service.chunks(str(document_id), page, size)
+    return await service.chunks(caller, str(document_id), page, size)
 
 
 @router.get("/{document_id}/preview", response_model=DocumentPreviewResponse)
-async def preview(document_id: UUID, service: DocumentsDep) -> DocumentPreviewResponse:
-    return await service.preview(str(document_id))
+async def preview(document_id: UUID, service: DocumentsDep, caller: CallerDep) -> DocumentPreviewResponse:
+    return await service.preview(caller, str(document_id))
 
 
 @router.get(
@@ -117,10 +129,11 @@ async def page_image(
     document_id: UUID,
     page_number: int,
     service: DocumentsDep,
+    caller: CallerDep,
     chunk_id: Annotated[str | None, Query(max_length=CHUNK_ID_MAX)] = None,
     zoom: Annotated[float, Query(ge=PAGE_IMAGE_ZOOM_MIN, le=PAGE_IMAGE_ZOOM_MAX)] = PAGE_IMAGE_ZOOM_DEFAULT,
 ) -> Response:
-    png = await service.page_image(str(document_id), page_number, zoom, chunk_id)
+    png = await service.page_image(caller, str(document_id), page_number, zoom, chunk_id)
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "private, max-age=300"})
 
 
@@ -131,13 +144,14 @@ async def reprocess(
     service: DocumentsDep,
     processor: ProcessorDep,
     embeddings: EmbeddingsDep,
+    caller: CallerDep,
 ) -> ReprocessResponse:
-    result = await service.mark_for_reprocess(str(document_id))
+    result = await service.mark_for_reprocess(caller, str(document_id))
     background.add_task(processor.process, str(document_id), embeddings)
     return result
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_document(document_id: UUID, service: DocumentsDep) -> Response:
-    await service.delete(str(document_id))
+async def delete_document(document_id: UUID, service: DocumentsDep, caller: CallerDep) -> Response:
+    await service.delete(caller, str(document_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)

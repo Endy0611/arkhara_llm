@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AuthCta, AuthStateProvider, ctaTarget } from "@/components/landing/auth-cta";
+import { AuthCta, AuthStateProvider, ctaTarget, parseAuthState } from "@/components/landing/auth-cta";
 import { ScrollStory } from "@/components/landing/scroll-story";
 import { Faq } from "@/components/landing/sections";
 import { landingEn, landingKm } from "@/lib/i18n-landing";
@@ -17,9 +17,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("header call to action", () => {
   it.each([
-    [{ ownerExists: true, signedIn: true }, "Open dashboard", "/dashboard"],
-    [{ ownerExists: true, signedIn: false }, "Sign in", "/login"],
-    [{ ownerExists: false, signedIn: false }, "Set up", "/setup"],
+    [{ signedIn: true, registrationOpen: true, emailEnabled: false }, "Open dashboard", "/dashboard"],
+    [{ signedIn: false, registrationOpen: true, emailEnabled: false }, "Sign in", "/login"],
+    [{ signedIn: false, registrationOpen: false, emailEnabled: true }, "Sign in", "/login"],
   ])("state %j -> %s", async (state, label, href) => {
     const fetchMock = stubFetch(async () => Response.json(state));
     render(
@@ -43,8 +43,16 @@ describe("header call to action", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 
+  it("hero buttons offer Create account only while registration is open", () => {
+    const open = { signedIn: false, registrationOpen: true, emailEnabled: false };
+    expect(ctaTarget(open, true)).toEqual({ href: "/register", label: "landing.cta.register" });
+    expect(ctaTarget({ ...open, registrationOpen: false }, true).href).toBe("/login");
+    expect(ctaTarget({ ...open, signedIn: true }, true).href).toBe("/dashboard");
+  });
+
   it("ignores malformed and non-OK answers", async () => {
     expect(ctaTarget(null).href).toBe("/login");
+    expect(parseAuthState({ ownerExists: true, signedIn: false })).toBeNull();
     stubFetch(async () => new Response("nope", { status: 404 }));
     render(
       <AuthStateProvider>
@@ -69,7 +77,7 @@ describe("scroll story", () => {
   it("renders every chapter as a heading with a paragraph and hides the canvas", () => {
     // jsdom has no canvas: the story must fall back to the static layout.
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    stubFetch(async () => Response.json({ ownerExists: true, signedIn: false }));
+    stubFetch(async () => Response.json({ signedIn: false, registrationOpen: true, emailEnabled: false }));
     render(
       <AuthStateProvider>
         <ScrollStory />

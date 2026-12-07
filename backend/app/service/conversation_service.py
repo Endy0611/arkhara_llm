@@ -20,6 +20,7 @@ from app.model.entity import ROLE_ASSISTANT, Conversation, Message, MessageSourc
 from app.repository.conversation_repository import ConversationRepository
 from app.repository.message_repository import MessageRepository
 from app.repository.message_source_repository import MessageSourceRepository
+from app.security.caller import Caller
 from app.service.conversation_export import ConversationExport, render_conversation_markdown, safe_export_filename
 from app.utils.time import utc_now
 from app.utils.titles import DEFAULT_CONVERSATION_TITLE
@@ -84,55 +85,61 @@ class ConversationService:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def create(self, request: CreateConversationRequest) -> ConversationResponse:
+    async def create(self, caller: Caller, request: CreateConversationRequest) -> ConversationResponse:
         now = utc_now()
         conversation = Conversation(
-            id=str(uuid.uuid4()), title=request.title or DEFAULT_CONVERSATION_TITLE, created_at=now, updated_at=now
+            id=str(uuid.uuid4()),
+            title=request.title or DEFAULT_CONVERSATION_TITLE,
+            created_at=now,
+            updated_at=now,
+            owner_id=caller.user_id,
         )
         async with self._sessions() as session:
             await ConversationRepository(session).add(conversation)
             await session.commit()
         return _conversation(conversation)
 
-    async def list(self, page: int, size: int) -> ConversationListResponse:
+    async def list(self, caller: Caller, page: int, size: int) -> ConversationListResponse:
         async with self._sessions() as session:
-            rows, total = await ConversationRepository(session).list_page((page - 1) * size, size)
+            rows, total = await ConversationRepository(session).list_page(caller.user_id, (page - 1) * size, size)
         return ConversationListResponse(items=[_conversation(c) for c in rows], total=total, page=page, size=size)
 
-    async def _require(self, session: AsyncSession, conversation_id: str) -> Conversation:
-        conversation = await ConversationRepository(session).get(conversation_id)
+    async def _require(self, session: AsyncSession, caller: Caller, conversation_id: str) -> Conversation:
+        conversation = await ConversationRepository(session).get_owned(conversation_id, caller.user_id)
         if conversation is None:
             raise ConversationNotFoundError()
         return conversation
 
-    async def get(self, conversation_id: str) -> ConversationResponse:
+    async def get(self, caller: Caller, conversation_id: str) -> ConversationResponse:
         async with self._sessions() as session:
-            return _conversation(await self._require(session, conversation_id))
+            return _conversation(await self._require(session, caller, conversation_id))
 
-    async def rename(self, conversation_id: str, request: RenameConversationRequest) -> ConversationResponse:
+    async def rename(
+        self, caller: Caller, conversation_id: str, request: RenameConversationRequest
+    ) -> ConversationResponse:
         async with self._sessions() as session:
-            conversation = await self._require(session, conversation_id)
+            conversation = await self._require(session, caller, conversation_id)
             conversation.title = request.title
             conversation.updated_at = utc_now()
             await session.commit()
             return _conversation(conversation)
 
-    async def delete(self, conversation_id: str) -> None:
+    async def delete(self, caller: Caller, conversation_id: str) -> None:
         async with self._sessions() as session:
-            await self._require(session, conversation_id)
+            await self._require(session, caller, conversation_id)
             await ConversationRepository(session).delete(conversation_id)
             await session.commit()
 
-    async def messages(self, conversation_id: str) -> MessageListResponse:
+    async def messages(self, caller: Caller, conversation_id: str) -> MessageListResponse:
         async with self._sessions() as session:
-            await self._require(session, conversation_id)
+            await self._require(session, caller, conversation_id)
             rows = await MessageRepository(session).list_for_conversation(conversation_id)
             sources = await MessageSourceRepository(session).list_for_messages([m.id for m in rows])
         return MessageListResponse(items=[_message(m, sources.get(m.id, [])) for m in rows])
 
-    async def export(self, conversation_id: str) -> ConversationExport:
+    async def export(self, caller: Caller, conversation_id: str) -> ConversationExport:
         async with self._sessions() as session:
-            conversation = await self._require(session, conversation_id)
+            conversation = await self._require(session, caller, conversation_id)
             rows = await MessageRepository(session).list_for_conversation(conversation_id)
             sources = await MessageSourceRepository(session).list_for_messages([m.id for m in rows])
         markdown = render_conversation_markdown(
@@ -140,12 +147,16 @@ class ConversationService:
         )
         return ConversationExport(markdown=markdown, filename=safe_export_filename(conversation.title))
 
-    async def retrieval(self, message_id: str) -> RetrievalResponse:
+    async def retrieval(self, caller: Caller, message_id: str) -> RetrievalResponse:
         """Stored retrieval run; vector search is never rerun (spec 12.6)."""
         async with self._sessions() as session:
             repo = MessageRepository(session)
             message = await repo.get(message_id)
-            if message is None or message.role != ROLE_ASSISTANT:
+            if (
+                message is None
+                or message.role != ROLE_ASSISTANT
+                or await ConversationRepository(session).get_owned(message.conversation_id, caller.user_id) is None
+            ):
                 raise MessageNotFoundError()
             parent = await repo.get(message.parent_message_id) if message.parent_message_id else None
             sources = await MessageSourceRepository(session).list_for_message(message_id)

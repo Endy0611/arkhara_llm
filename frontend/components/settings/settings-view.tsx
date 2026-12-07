@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
+import { useRole } from "@/hooks/use-role";
 import { useSystemStatus } from "@/hooks/use-system-status";
 import { formatBytes } from "@/lib/format";
 import { LIMITS } from "@/lib/limits";
@@ -45,7 +46,26 @@ export function validateSettings(form: EditableSettings): FieldError[] {
   return parsed.success ? [] : zodFieldErrors(parsed.error);
 }
 
+/** Admins see every section; a `user` sees only Settings -> Account (docs/multi-user.md). */
 export function SettingsView() {
+  const { t } = useI18n();
+  const role = useRole();
+  if (role === "admin") return <SystemSettingsView />;
+  return (
+    <Shell>
+      {role === null ? (
+        <Skeleton className="h-64 w-full" />
+      ) : (
+        <>
+          <AccountCard />
+          <p className="text-sm text-muted-foreground">{t("auth.account.userNote")}</p>
+        </>
+      )}
+    </Shell>
+  );
+}
+
+function SystemSettingsView() {
   const queryClient = useQueryClient();
   const settings = useQuery({
     queryKey: queryKeys.settings,

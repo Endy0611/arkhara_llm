@@ -40,3 +40,34 @@ export function resolveAuthConfig(env: Env = process.env): AuthConfig {
     usingDevSecret,
   };
 }
+
+export interface MailConfig {
+  /** null = SMTP not configured (development prints links to the console; production sends nothing). */
+  smtp: { host: string; port: number; user: string; password: string; from: string } | null;
+  requireEmailVerification: boolean;
+}
+
+function flag(value: string | undefined, fallback: boolean): boolean {
+  const v = value?.trim().toLowerCase();
+  if (!v) return fallback;
+  return ["1", "true", "yes", "on"].includes(v);
+}
+
+/** ALLOW_REGISTRATION (default true). The very first account can always be created, so a server is never locked. */
+export function allowRegistration(env: Env = process.env): boolean {
+  return flag(env.ALLOW_REGISTRATION, true);
+}
+
+/** SMTP_* and REQUIRE_EMAIL_VERIFICATION (default false; recommended in production together with SMTP). */
+export function resolveMailConfig(env: Env = process.env): MailConfig {
+  const host = env.SMTP_HOST?.trim() ?? "";
+  const from = env.SMTP_FROM?.trim() ?? "";
+  const port = Number(env.SMTP_PORT?.trim() || "587");
+  return {
+    smtp:
+      host && from
+        ? { host, port: Number.isInteger(port) && port > 0 ? port : 587, user: env.SMTP_USER?.trim() ?? "", password: env.SMTP_PASSWORD ?? "", from }
+        : null,
+    requireEmailVerification: flag(env.REQUIRE_EMAIL_VERIFICATION, false),
+  };
+}

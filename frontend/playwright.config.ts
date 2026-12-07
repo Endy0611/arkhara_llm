@@ -9,7 +9,7 @@ import { INTERNAL_TOKEN, STORAGE_STATE } from "./e2e/auth-constants";
 /**
  * End-to-end tests drive the real Next.js app against the real FastAPI app with a FAKE Ollama
  * (backend/scripts/e2e_server.py), so no model is needed and answers are canned text.
- * The "setup" project creates the owner through /setup first; the other specs reuse its session.
+ * The "setup" project registers the first account (the admin) first; the other specs reuse its session.
  * Run: pnpm e2e   (needs `uv` on PATH and `pnpm exec playwright install chromium` once)
  */
 const BACKEND_PORT = 8011;
@@ -68,7 +68,11 @@ export default defineConfig({
         // `next start` is production mode: a long secret is required. Test-only value.
         AUTH_SECRET: "e2e-auth-secret-not-for-real-use-0123456789abcdef",
         AUTH_URL: `http://localhost:${FRONTEND_PORT}`,
-        AUTH_DATA_DIR: authDataDir, // fresh: every run starts without an owner
+        AUTH_DATA_DIR: authDataDir, // fresh: every run starts without an account
+        // A closed local port: reset emails "send" (and fail quietly), so the page shows the real neutral message.
+        SMTP_HOST: "127.0.0.1",
+        SMTP_PORT: "2599",
+        SMTP_FROM: "Akkhara E2E <no-reply@e2e.test>",
       },
       timeout: 300_000,
       reuseExistingServer: false,

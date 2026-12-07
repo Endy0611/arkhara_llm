@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import { INTERNAL_HEADERS } from "./auth-constants";
+import { ownerHeaders } from "./auth-constants";
 
 /**
  * The whole product loop: build a bot in the Studio, publish it, copy the snippet, paste it on a customer website,
@@ -10,11 +10,11 @@ import { INTERNAL_HEADERS } from "./auth-constants";
 const BACKEND = "http://127.0.0.1:8011/api/v1";
 
 async function ensureSampleReady(request: APIRequestContext) {
-  const added = await request.post(`${BACKEND}/documents/sample`, { headers: INTERNAL_HEADERS });
+  const added = await request.post(`${BACKEND}/documents/sample`, { headers: ownerHeaders() });
   expect([200, 409]).toContain(added.status()); // 409 = another test already added it
   await expect
     .poll(async () => {
-      const list = await (await request.get(`${BACKEND}/documents?status=READY`, { headers: INTERNAL_HEADERS })).json();
+      const list = await (await request.get(`${BACKEND}/documents?status=READY`, { headers: ownerHeaders() })).json();
       return list.items.some((d: { filename: string }) => d.filename === "akkhara-sample.pdf");
     }, { timeout: 60_000 })
     .toBe(true);

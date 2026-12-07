@@ -22,9 +22,15 @@ class ConversationRepository:
     async def get(self, conversation_id: str) -> Conversation | None:
         return await self._session.get(Conversation, conversation_id)
 
-    async def list_page(self, offset: int, limit: int) -> tuple[Sequence[Conversation], int]:
+    async def get_owned(self, conversation_id: str, owner_id: str) -> Conversation | None:
+        rows = await self._session.execute(
+            select(Conversation).where(Conversation.id == conversation_id, Conversation.owner_id == owner_id)
+        )
+        return rows.scalar_one_or_none()
+
+    async def list_page(self, owner_id: str, offset: int, limit: int) -> tuple[Sequence[Conversation], int]:
         """The personal list: bot (visitor and playground) conversations never appear here."""
-        personal = Conversation.bot_id.is_(None)
+        personal = Conversation.bot_id.is_(None) & (Conversation.owner_id == owner_id)
         total = (
             await self._session.execute(select(func.count()).select_from(Conversation).where(personal))
         ).scalar_one()

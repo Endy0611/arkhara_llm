@@ -332,5 +332,5 @@ def test_migration_0004_up_and_down_keeps_existing_data(make_settings: Callable[
 
     command.upgrade(cfg, "head")  # and up again
     with sqlite3.connect(settings.sqlite_path) as conn:
-        assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == ("0004",)
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == ("0005",)
         assert conn.execute("SELECT content FROM messages").fetchall() == [("hello",)]

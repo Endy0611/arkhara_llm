@@ -18,6 +18,7 @@ from app.exception.errors import (
     DocumentNotFoundError,
     InvalidOriginError,
     ModelNotFoundError,
+    QuotaExceededError,
     ValidationAppError,
 )
 from app.model.dto.request.bot_request import (
@@ -45,6 +46,7 @@ from app.repository.bot_repository import BotKeyRepository, BotRepository
 from app.repository.conversation_repository import ConversationRepository
 from app.repository.document_repository import DocumentRepository
 from app.repository.message_repository import MessageRepository
+from app.security.caller import Caller
 from app.security.origins import MAX_ORIGINS, normalize_origin
 from app.service.conversation_service import ConversationService
 from app.service.ollama_service import OllamaService, model_matches
@@ -82,8 +84,9 @@ class BotService:
 
     # --- helpers -------------------------------------------------------------------------------
     @staticmethod
-    async def _require(session: AsyncSession, bot_id: str) -> Bot:
-        bot = await BotRepository(session).get(bot_id)
+    async def _require(session: AsyncSession, caller: Caller, bot_id: str) -> Bot:
+        """The bot only when the caller owns it; another user's bot is reported as missing (404)."""
+        bot = await BotRepository(session).get_owned(bot_id, caller.user_id)
         if bot is None:
             raise BotNotFoundError()
         return bot
@@ -142,9 +145,9 @@ class BotService:
         return base[: SLUG_MAX - 7].rstrip("-") + "-" + uuid.uuid4().hex[:6]
 
     # --- CRUD ----------------------------------------------------------------------------------
-    async def list_bots(self) -> BotListResponse:
+    async def list_bots(self, caller: Caller) -> BotListResponse:
         async with self._sessions() as session:
-            rows = await BotRepository(session).list_summaries()
+            rows = await BotRepository(session).list_summaries(caller.user_id)
         items = [
             BotSummaryResponse(
                 id=b.id,
@@ -159,9 +162,12 @@ class BotService:
         ]
         return BotListResponse(items=items, total=len(items))
 
-    async def create(self, request: CreateBotRequest) -> BotResponse:
+    async def create(self, caller: Caller, request: CreateBotRequest) -> BotResponse:
         now = utc_now()
+        limit = self._config.max_bots_per_user
         async with self._sessions() as session:
+            if await BotRepository(session).count_for_owner(caller.user_id) >= limit:
+                raise QuotaExceededError(f"You can have at most {limit} bots. Delete one first.", {"max_bots": limit})
             bot = Bot(
                 id=str(uuid.uuid4()),
                 name=request.name,
@@ -185,23 +191,24 @@ class BotService:
                 allowed_origins=[],
                 created_at=now,
                 updated_at=now,
+                owner_id=caller.user_id,
             )
             await BotRepository(session).add(bot)
             await session.commit()
             return await self._to_response(session, bot)
 
-    async def get(self, bot_id: str) -> BotResponse:
+    async def get(self, caller: Caller, bot_id: str) -> BotResponse:
         async with self._sessions() as session:
-            return await self._to_response(session, await self._require(session, bot_id))
+            return await self._to_response(session, await self._require(session, caller, bot_id))
 
-    async def update(self, bot_id: str, request: UpdateBotRequest) -> BotResponse:
+    async def update(self, caller: Caller, bot_id: str, request: UpdateBotRequest) -> BotResponse:
         if request.top_k > self._config.max_top_k:
             raise ValidationAppError(
                 "The request is invalid.",
                 [{"field": "top_k", "message": f"top_k must not exceed {self._config.max_top_k}."}],
             )
         async with self._sessions() as session:
-            bot = await self._require(session, bot_id)
+            bot = await self._require(session, caller, bot_id)
             if request.chat_model and request.chat_model != bot.chat_model:
                 installed = [m.name for m in await self._ollama.list_models()]
                 if not model_matches(request.chat_model, installed):
@@ -221,18 +228,18 @@ class BotService:
             await session.commit()
             return await self._to_response(session, bot)
 
-    async def delete(self, bot_id: str) -> None:
+    async def delete(self, caller: Caller, bot_id: str) -> None:
         async with self._sessions() as session:
-            await self._require(session, bot_id)
+            await self._require(session, caller, bot_id)
             await BotRepository(session).delete(bot_id)
             await session.commit()
 
     # --- documents, origins, status --------------------------------------------------------------
-    async def set_documents(self, bot_id: str, request: SetBotDocumentsRequest) -> BotResponse:
+    async def set_documents(self, caller: Caller, bot_id: str, request: SetBotDocumentsRequest) -> BotResponse:
         ids = list(dict.fromkeys(str(i) for i in request.document_ids))
         async with self._sessions() as session:
-            bot = await self._require(session, bot_id)
-            docs = {d.id: d for d in await DocumentRepository(session).get_many(ids)}
+            bot = await self._require(session, caller, bot_id)
+            docs = {d.id: d for d in await DocumentRepository(session).get_many(ids, caller.user_id)}
             missing = [i for i in ids if i not in docs]
             if missing:
                 raise DocumentNotFoundError("One or more selected documents do not exist.", {"missing": missing})
@@ -244,10 +251,10 @@ class BotService:
             await session.commit()
             return await self._to_response(session, bot)
 
-    async def set_origins(self, bot_id: str, request: SetBotOriginsRequest) -> BotResponse:
+    async def set_origins(self, caller: Caller, bot_id: str, request: SetBotOriginsRequest) -> BotResponse:
         origins = self.normalize_origins(request.origins)
         async with self._sessions() as session:
-            bot = await self._require(session, bot_id)
+            bot = await self._require(session, caller, bot_id)
             bot.allowed_origins = origins
             bot.updated_at = utc_now()
             await session.commit()
@@ -269,9 +276,9 @@ class BotService:
             raise InvalidOriginError(f"At most {MAX_ORIGINS} websites are allowed.", {"max": MAX_ORIGINS})
         return normalized
 
-    async def set_status(self, bot_id: str, request: SetBotStatusRequest) -> BotResponse:
+    async def set_status(self, caller: Caller, bot_id: str, request: SetBotStatusRequest) -> BotResponse:
         async with self._sessions() as session:
-            bot = await self._require(session, bot_id)
+            bot = await self._require(session, caller, bot_id)
             if request.status == BOT_PUBLISHED:
                 missing: list[str] = []
                 if not await BotRepository(session).ready_documents(bot_id):
@@ -291,9 +298,9 @@ class BotService:
             return await self._to_response(session, bot)
 
     # --- embed, stats, visitor chats ---------------------------------------------------------------
-    async def embed(self, bot_id: str) -> EmbedResponse:
+    async def embed(self, caller: Caller, bot_id: str) -> EmbedResponse:
         async with self._sessions() as session:
-            await self._require(session, bot_id)
+            await self._require(session, caller, bot_id)
         base = self._config.public_base_url
         if base is None:
             return EmbedResponse(public_base_url=None, widget_url=None, snippet_template=None)
@@ -304,12 +311,12 @@ class BotService:
             snippet_template=SNIPPET.format(widget_url=widget_url, bot_id=bot_id),
         )
 
-    async def stats(self, bot_id: str, days: int) -> BotStatsResponse:
+    async def stats(self, caller: Caller, bot_id: str, days: int) -> BotStatsResponse:
         days = max(1, min(days, STATS_MAX_DAYS))
         today = utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
         since = today - timedelta(days=days - 1)
         async with self._sessions() as session:
-            await self._require(session, bot_id)
+            await self._require(session, caller, bot_id)
             per_day = await MessageRepository(session).bot_daily_questions(bot_id, since)
             unanswered = await MessageRepository(session).bot_unanswered(bot_id, since)
             conversations = await ConversationRepository(session).count_for_bot_since(bot_id, since)
@@ -325,9 +332,9 @@ class BotService:
             daily=daily,
         )
 
-    async def conversations(self, bot_id: str, page: int, size: int) -> BotConversationListResponse:
+    async def conversations(self, caller: Caller, bot_id: str, page: int, size: int) -> BotConversationListResponse:
         async with self._sessions() as session:
-            await self._require(session, bot_id)
+            await self._require(session, caller, bot_id)
             rows, total = await ConversationRepository(session).list_for_bot(bot_id, (page - 1) * size, size)
             summaries = await MessageRepository(session).conversation_summaries([c.id for c in rows])
         items = []
@@ -344,10 +351,10 @@ class BotService:
             )
         return BotConversationListResponse(items=items, total=total, page=page, size=size)
 
-    async def conversation_messages(self, bot_id: str, conversation_id: str) -> MessageListResponse:
+    async def conversation_messages(self, caller: Caller, bot_id: str, conversation_id: str) -> MessageListResponse:
         async with self._sessions() as session:
-            await self._require(session, bot_id)
+            await self._require(session, caller, bot_id)
             conversation = await ConversationRepository(session).get(conversation_id)
             if conversation is None or conversation.bot_id != bot_id:
                 raise ConversationNotFoundError()
-        return await ConversationService(self._sessions).messages(conversation_id)
+        return await ConversationService(self._sessions).messages(caller, conversation_id)

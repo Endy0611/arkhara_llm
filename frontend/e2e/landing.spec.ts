@@ -37,11 +37,16 @@ test("desktop: scrolling scrubs frames and changes chapters", async ({ page }) =
 });
 
 test("header call to action follows the sign-in state", async ({ page }) => {
-  await page.route("**/api/auth/state", (route) => route.fulfill({ json: { ownerExists: false, signedIn: false } }));
+  await page.route("**/api/auth/state", (route) =>
+    route.fulfill({ json: { signedIn: false, registrationOpen: true, emailEnabled: false } }),
+  );
   await page.goto("/");
-  await expect(page.getByRole("banner").getByTestId("auth-cta")).toHaveAttribute("href", "/setup");
+  await expect(page.getByRole("banner").getByTestId("auth-cta")).toHaveAttribute("href", "/login");
+  await expect(page.locator('[data-testid="auth-cta"][href="/register"]').first()).toBeAttached(); // hero: Create account
   await page.unroute("**/api/auth/state");
-  await page.route("**/api/auth/state", (route) => route.fulfill({ json: { ownerExists: true, signedIn: true } }));
+  await page.route("**/api/auth/state", (route) =>
+    route.fulfill({ json: { signedIn: true, registrationOpen: true, emailEnabled: false } }),
+  );
   await page.reload();
   await expect(page.getByRole("banner").getByTestId("auth-cta")).toHaveAttribute("href", "/dashboard");
   await page.unroute("**/api/auth/state");

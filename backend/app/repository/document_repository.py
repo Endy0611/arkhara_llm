@@ -21,14 +21,29 @@ class DocumentRepository:
     async def get(self, document_id: str) -> Document | None:
         return await self._session.get(Document, document_id)
 
-    async def get_by_checksum(self, checksum: str) -> Document | None:
-        result = await self._session.execute(select(Document).where(Document.checksum == checksum))
+    async def get_owned(self, document_id: str, owner_id: str) -> Document | None:
+        """The document only when `owner_id` owns it (another user's id looks exactly like a missing one)."""
+        result = await self._session.execute(
+            select(Document).where(Document.id == document_id, Document.owner_id == owner_id)
+        )
         return result.scalar_one_or_none()
 
+    async def get_by_checksum(self, checksum: str, owner_id: str) -> Document | None:
+        result = await self._session.execute(
+            select(Document).where(Document.checksum == checksum, Document.owner_id == owner_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def count_for_owner(self, owner_id: str) -> int:
+        result = await self._session.execute(
+            select(func.count()).select_from(Document).where(Document.owner_id == owner_id)
+        )
+        return int(result.scalar_one())
+
     async def list_page(
-        self, offset: int, limit: int, search: str | None, status: str | None
+        self, owner_id: str, offset: int, limit: int, search: str | None, status: str | None
     ) -> tuple[Sequence[Document], int]:
-        conditions = []
+        conditions = [Document.owner_id == owner_id]
         if search:
             conditions.append(Document.filename.ilike(f"%{_escape_like(search)}%", escape="\\"))
         if status:
@@ -45,34 +60,47 @@ class DocumentRepository:
         )
         return rows.scalars().all(), int(total)
 
-    async def count_by_status(self) -> dict[str, int]:
-        rows = await self._session.execute(select(Document.status, func.count()).group_by(Document.status))
+    async def count_by_status(self, owner_id: str) -> dict[str, int]:
+        rows = await self._session.execute(
+            select(Document.status, func.count()).where(Document.owner_id == owner_id).group_by(Document.status)
+        )
         counts = {STATUS_PROCESSING: 0, STATUS_READY: 0, STATUS_FAILED: 0}
         for status, count in rows.all():
             counts[str(status)] = int(count)
         return counts
 
-    async def count_outdated(self, embedding_model: str) -> int:
+    async def count_outdated(self, embedding_model: str, owner_id: str) -> int:
         """READY documents indexed with a different embedding model than the configured one."""
         result = await self._session.execute(
             select(func.count())
             .select_from(Document)
-            .where(Document.status == STATUS_READY, Document.embedding_model != embedding_model)
+            .where(
+                Document.owner_id == owner_id,
+                Document.status == STATUS_READY,
+                Document.embedding_model != embedding_model,
+            )
         )
         return int(result.scalar_one())
 
-    async def list_all(self) -> Sequence[Document]:
-        rows = await self._session.execute(select(Document).order_by(Document.created_at, Document.id))
+    async def list_all(self, owner_id: str) -> Sequence[Document]:
+        rows = await self._session.execute(
+            select(Document).where(Document.owner_id == owner_id).order_by(Document.created_at, Document.id)
+        )
         return rows.scalars().all()
 
-    async def get_many(self, document_ids: Sequence[str]) -> Sequence[Document]:
+    async def get_many(self, document_ids: Sequence[str], owner_id: str) -> Sequence[Document]:
+        """Only the documents `owner_id` owns; ids of other users' documents are left out like missing ones."""
         if not document_ids:
             return []
-        rows = await self._session.execute(select(Document).where(Document.id.in_(list(document_ids))))
+        rows = await self._session.execute(
+            select(Document).where(Document.id.in_(list(document_ids)), Document.owner_id == owner_id)
+        )
         return rows.scalars().all()
 
-    async def ready_ids(self) -> list[str]:
-        rows = await self._session.execute(select(Document.id).where(Document.status == STATUS_READY))
+    async def ready_ids(self, owner_id: str) -> list[str]:
+        rows = await self._session.execute(
+            select(Document.id).where(Document.owner_id == owner_id, Document.status == STATUS_READY)
+        )
         return [str(r) for r in rows.scalars().all()]
 
     async def fail_interrupted(self, message: str, now: datetime) -> int:

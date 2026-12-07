@@ -8,8 +8,12 @@ vi.mock("@/services/system.service", () => ({
   getSettings: vi.fn(),
   updateSettings: vi.fn(),
 }));
+vi.mock("@/services/tools.service", () => ({ getTools: vi.fn(), updateToolSettings: vi.fn() }));
 
 import { getSystemStatusAction, updateSettingsAction } from "@/actions/system.action";
+import { updateToolSettingsAction } from "@/actions/tools.action";
+import { requireOwner } from "@/lib/auth-guard";
+import * as toolsService from "@/services/tools.service";
 import { ApiError } from "@/lib/api";
 import * as service from "@/services/system.service";
 import { systemStatus } from "@/test/utils";
@@ -26,6 +30,21 @@ const VALID = {
 
 describe("system actions (FR-16, FR-17)", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("refuses admin-only changes for a normal user (FORBIDDEN) and allows reads", async () => {
+    const user = { userId: "u2", email: "user@example.com", role: "user" as const };
+    vi.mocked(requireOwner).mockResolvedValue(user);
+    try {
+      expect((await updateSettingsAction(VALID)).error?.code).toBe("FORBIDDEN");
+      expect((await updateToolSettingsAction({ tools_enabled: true, internet_tools_enabled: false })).error?.code).toBe("FORBIDDEN");
+      expect(service.updateSettings).not.toHaveBeenCalled();
+      expect(toolsService.updateToolSettings).not.toHaveBeenCalled();
+      vi.mocked(service.getSystemStatus).mockResolvedValue(systemStatus());
+      expect((await getSystemStatusAction()).success).toBe(true);
+    } finally {
+      vi.mocked(requireOwner).mockResolvedValue({ userId: "owner", email: "owner@example.com", role: "admin" });
+    }
+  });
 
   it("returns a success result", async () => {
     vi.mocked(service.getSystemStatus).mockResolvedValue(systemStatus());

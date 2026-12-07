@@ -21,6 +21,7 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { useNewChat } from "@/hooks/use-new-chat";
+import { useRole } from "@/hooks/use-role";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 export const NAV_ITEMS: { href: "/dashboard" | "/documents" | "/studio" | "/settings"; label: MessageKey; icon: typeof FileText }[] = [
@@ -53,6 +54,9 @@ export function AppSidebar() {
   const pathname = usePathname();
   const newChat = useNewChat();
   const { t } = useI18n();
+  const role = useRole();
+  // A `user` has only Settings -> Account, so the item says what it opens; system settings stay admin-only.
+  const items = role === "admin" ? NAV_ITEMS : NAV_ITEMS.map((item) => (item.href === "/settings" ? { ...item, label: "auth.menu.account" as MessageKey } : item));
   return (
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader className="gap-3 p-3 group-data-[collapsible=icon]:px-2">
@@ -78,7 +82,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>{t("nav.workspace")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
-              {NAV_ITEMS.map((item) => (
+              {items.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton asChild isActive={isActive(pathname, item.href)} tooltip={t(item.label)} className={MENU_BUTTON}>
                     <Link href={item.href}>

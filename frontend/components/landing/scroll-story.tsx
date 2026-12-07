@@ -120,7 +120,7 @@ export function ScrollStory() {
                     <p className="chapter-text">{t(body)}</p>
                     {i === 0 ? (
                       <div className="chapter-actions" data-story-actions>
-                        <AuthCta size="lg" arrow />
+                        <AuthCta size="lg" arrow register />
                         <a href="#how" className="story-ghost">
                           {t("landing.cta.how")}
                         </a>

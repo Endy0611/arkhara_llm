@@ -1,13 +1,17 @@
 import { connection } from "next/server";
 
-import { ownerExists, sessionFromHeaders } from "@/lib/auth";
+import { emailEnabled, registrationOpen, sessionFromHeaders } from "@/lib/auth";
 
-/** Public: `{ ownerExists, signedIn }` and nothing else. A static segment, so it wins over the [...all] handler. */
+/** Public: `{ signedIn, registrationOpen, emailEnabled }` and nothing else. A static segment, so it wins over [...all]. */
 export async function GET(request: Request) {
   await connection(); // never prerendered at build time
-  let state = { ownerExists: false, signedIn: false };
+  let state = { signedIn: false, registrationOpen: false, emailEnabled: false };
   try {
-    state = { ownerExists: await ownerExists(), signedIn: (await sessionFromHeaders(request.headers)) !== null };
+    state = {
+      signedIn: (await sessionFromHeaders(request.headers)) !== null,
+      registrationOpen: await registrationOpen(),
+      emailEnabled: await emailEnabled(),
+    };
   } catch {
     // Auth storage unavailable: report the safe default.
   }

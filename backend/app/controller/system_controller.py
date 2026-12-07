@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from app.config.dependencies import SettingsServiceDep, get_backup_service, get_system_service
+from app.config.dependencies import AdminDep, SettingsServiceDep, get_backup_service, get_system_service
 from app.config.settings import APP_VERSION
 from app.model.dto.request.settings_request import UpdateSettingsRequest
 from app.model.dto.response.settings_response import SettingsResponse
@@ -40,12 +40,12 @@ async def get_settings(service: SettingsServiceDep) -> SettingsResponse:
 
 
 @router.put("/settings", response_model=SettingsResponse)
-async def update_settings(body: UpdateSettingsRequest, service: SettingsServiceDep) -> SettingsResponse:
+async def update_settings(body: UpdateSettingsRequest, service: SettingsServiceDep, _: AdminDep) -> SettingsResponse:
     return await service.update(body)
 
 
 @router.get("/backup", response_class=FileResponse, responses={200: {"content": {"application/zip": {}}}})
-async def backup(service: BackupDep) -> FileResponse:
+async def backup(service: BackupDep, _: AdminDep) -> FileResponse:
     archive = await service.create()
     return FileResponse(
         archive.path,

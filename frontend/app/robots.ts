@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/dashboard", "/documents", "/chat", "/studio", "/settings", "/api", "/setup"],
+        disallow: ["/dashboard", "/documents", "/chat", "/studio", "/settings", "/api", "/register", "/forgot-password", "/reset-password"],
       },
     ],
   };

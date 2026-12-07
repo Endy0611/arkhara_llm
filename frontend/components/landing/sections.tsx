@@ -162,7 +162,7 @@ export function FinalCta() {
           <T k="landing.final.body" />
         </p>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
-          <AuthCta size="lg" arrow />
+          <AuthCta size="lg" arrow register />
           <a
             href="#faq"
             className="inline-flex h-11 items-center rounded-xl border bg-background px-5 text-[0.95rem] font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"

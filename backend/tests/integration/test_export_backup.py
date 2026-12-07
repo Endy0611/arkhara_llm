@@ -119,7 +119,7 @@ def test_backup_zip_contents(client: TestClient, tmp_path: Path) -> None:
         db_bytes = zf.read("database/docuchat.db")
     assert manifest["document_count"] == 1
     assert manifest["embedding_model"] == "embeddinggemma"
-    assert manifest["alembic_revision"] == "0004"
+    assert manifest["alembic_revision"] == "0005"
     assert manifest["note"] == MANIFEST_NOTE
     assert set(manifest) == {
         "app_version",

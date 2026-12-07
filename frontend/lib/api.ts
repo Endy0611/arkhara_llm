@@ -1,5 +1,7 @@
 import "server-only";
 
+import { requireOwner } from "@/lib/auth-guard";
+
 /** Base fetch for FastAPI. Server-only: the browser never calls the backend (RL-10). */
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
@@ -55,6 +57,11 @@ async function send(path: string, init: ApiFetchInit, signal: AbortSignal): Prom
   // Shared secret the backend requires when INTERNAL_API_TOKEN is set (decision D-31). Server-only, never logged.
   const internalToken = process.env.INTERNAL_API_TOKEN?.trim();
   if (internalToken) finalHeaders.set("X-Internal-Token", internalToken);
+  // Who is asking (docs/multi-user.md): taken from the server-side session, never from the browser. No session, no call.
+  const identity = await requireOwner();
+  if (!identity) throw new ApiError("UNAUTHORIZED", "Sign in to continue.", 401);
+  finalHeaders.set("X-User-Id", identity.userId);
+  finalHeaders.set("X-User-Role", identity.role);
   try {
     return await fetch(`${getApiBaseUrl()}${path}`, { ...rest, headers: finalHeaders, body, signal, cache: "no-store" });
   } catch (error) {

@@ -5,11 +5,12 @@ import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import Scope
 
 from app.config.database import build_engine, build_session_factory
+from app.config.dependencies import get_caller
 from app.config.logging import configure_logging, get_logger
 from app.config.middleware import (
     InternalTokenMiddleware,
@@ -37,6 +38,7 @@ from app.service.document_processor import DocumentProcessor
 from app.service.file_storage_service import FileStorageService
 from app.service.mcp_client_service import McpManager
 from app.service.ollama_service import OllamaService
+from app.service.ownership_service import LegacyAdoption
 from app.service.rate_limiter import PublicLimiter
 from app.service.recovery_service import ensure_storage_dirs, recover_interrupted_work
 from app.service.retention_service import RetentionService
@@ -71,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             sessions, storage, vector_store, config.max_concurrent_processing
         )
         app.state.generation_registry = GenerationRegistry()
+        app.state.legacy_adoption = LegacyAdoption()
         app.state.public_limiter = PublicLimiter(
             per_visitor_per_minute=config.public_rate_limit_per_minute,
             per_ip_per_minute=config.public_ip_rate_limit_per_minute,
@@ -139,6 +142,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RequestContextMiddleware)
 
     app.include_router(system_controller.health_router)
+    # Every admin route needs the signed-in user (X-User-Id, decision D-32); /health and /public/* do not.
+    signed_in = [Depends(get_caller)]
     for module in (
         system_controller,
         document_controller,
@@ -146,9 +151,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         chat_controller,
         retrieval_controller,
         tools_controller,
+        bot_controller,
     ):
-        app.include_router(module.router, prefix=config.api_prefix)
-    app.include_router(bot_controller.router, prefix=config.api_prefix)
+        app.include_router(module.router, prefix=config.api_prefix, dependencies=signed_in)
     app.include_router(public_controller.router)
     return app
 

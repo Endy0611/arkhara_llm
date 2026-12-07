@@ -6,6 +6,8 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config.settings import Settings
+from app.exception.errors import ForbiddenError
+from app.security.caller import Caller, caller_from_headers
 from app.service.backup_service import BackupService
 from app.service.bot_chat_service import BotChatService
 from app.service.bot_key_service import BotKeyService
@@ -18,6 +20,7 @@ from app.service.embedding_service import EmbeddingService
 from app.service.file_storage_service import FileStorageService
 from app.service.mcp_client_service import McpManager
 from app.service.ollama_service import OllamaService
+from app.service.ownership_service import LegacyAdoption
 from app.service.rate_limiter import PublicLimiter
 from app.service.retrieval_service import RetrievalService
 from app.service.settings_service import SettingsService
@@ -60,6 +63,29 @@ def get_mcp_manager(request: Request) -> McpManager | None:
 
 ConfigDep = Annotated[Settings, Depends(get_config)]
 SessionsDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_sessions)]
+
+
+async def get_caller(request: Request, sessions: SessionsDep) -> Caller:
+    """The signed-in user from X-User-Id / X-User-Role. Trusted only behind InternalTokenMiddleware.
+
+    Applied to every admin router (main.py), so a request without a user is refused with 401 before any handler.
+    """
+    caller = caller_from_headers(request.headers.get("x-user-id"), request.headers.get("x-user-role"))
+    adoption: LegacyAdoption = request.app.state.legacy_adoption
+    await adoption.ensure(sessions, caller)
+    return caller
+
+
+CallerDep = Annotated[Caller, Depends(get_caller)]
+
+
+def require_admin(caller: CallerDep) -> Caller:
+    if not caller.is_admin:
+        raise ForbiddenError()
+    return caller
+
+
+AdminDep = Annotated[Caller, Depends(require_admin)]
 OllamaDep = Annotated[OllamaService, Depends(get_ollama_service)]
 VectorDep = Annotated[VectorStoreService, Depends(get_vector_store)]
 

@@ -113,6 +113,10 @@ class Settings(BaseSettings):
     # Shared secret the Next.js server sends in X-Internal-Token (decision D-31). Empty = no check (development only).
     internal_api_token: str = Field(default="", repr=False)
 
+    # Per-user limits (decision D-32). Reaching one answers 422 QUOTA_EXCEEDED.
+    max_documents_per_user: int = Field(default=200, ge=1)
+    max_bots_per_user: int = Field(default=10, ge=1)
+
     @property
     def mcp_config_file(self) -> Path:
         return _resolve(self.mcp_config_path)

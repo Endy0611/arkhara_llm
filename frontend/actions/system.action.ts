@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { invalid, run } from "@/lib/action-result";
+import { invalid, run, runAdmin } from "@/lib/action-result";
 import { settingsSchema, zodFieldErrors } from "@/lib/validation";
 import * as systemService from "@/services/system.service";
 import type { ActionResult } from "@/types/action";
@@ -27,7 +27,7 @@ export async function getSettingsAction(): Promise<ActionResult<AppSettings>> {
 export async function updateSettingsAction(input: unknown): Promise<ActionResult<AppSettings>> {
   const parsed = settingsSchema.safeParse(input);
   if (!parsed.success) return invalid(zodFieldErrors(parsed.error), "INVALID_CONFIGURATION");
-  const result = await run(() => systemService.updateSettings(parsed.data));
+  const result = await runAdmin(() => systemService.updateSettings(parsed.data));
   if (result.success) revalidatePath("/settings");
   return result;
 }

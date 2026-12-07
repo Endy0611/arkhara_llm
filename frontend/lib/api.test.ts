@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, apiFetch } from "@/lib/api";
+import { requireOwner } from "@/lib/auth-guard";
 
 describe("apiFetch (FR-15)", () => {
   beforeEach(() => {
@@ -16,6 +17,24 @@ describe("apiFetch (FR-15)", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(apiFetch("/system/status")).resolves.toEqual({ ok: 1 });
     expect(fetchMock.mock.calls[0][0]).toBe("http://backend.test/api/v1/system/status");
+  });
+
+  it("sends the signed-in user's id and role on every call", async () => {
+    vi.mocked(requireOwner).mockResolvedValueOnce({ userId: "u-42", email: "x@example.com", role: "user" });
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({}));
+    vi.stubGlobal("fetch", fetchMock);
+    await apiFetch("/documents");
+    const sent = new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers);
+    expect(sent.get("X-User-Id")).toBe("u-42");
+    expect(sent.get("X-User-Role")).toBe("user");
+  });
+
+  it("makes no backend call without a session", async () => {
+    vi.mocked(requireOwner).mockResolvedValueOnce(null);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(apiFetch("/documents")).rejects.toMatchObject({ code: "UNAUTHORIZED", status: 401 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("sends JSON bodies with a content type", async () => {

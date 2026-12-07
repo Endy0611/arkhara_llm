@@ -17,6 +17,7 @@ vi.mock("@/actions/conversation.action", () => ({
 }));
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { useRole } from "@/hooks/use-role";
 import { renderWithProviders } from "@/test/utils";
 
 const EXISTING_ROUTES = ["/dashboard", "/documents", "/studio", "/settings", "/chat/c1"];
@@ -39,5 +40,16 @@ describe("AppSidebar (FR-18, RL-36)", () => {
     expect(await screen.findByText("Backend unreachable")).toBeInTheDocument();
     const history = screen.getByText("History").closest("[data-sidebar=group]") as HTMLElement;
     expect(within(history).getByText("About Java")).toBeInTheDocument();
+  });
+});
+
+describe("AppSidebar for a normal user", () => {
+  it("labels Settings as Account, because system settings are admin-only", async () => {
+    vi.mocked(useRole).mockReturnValue("user");
+    renderWithProviders(<AppSidebar />, { sidebar: true });
+    expect(screen.getByRole("link", { name: /Account/ })).toHaveAttribute("href", "/settings");
+    expect(screen.queryByRole("link", { name: /^Settings$/ })).toBeNull();
+    vi.mocked(useRole).mockReturnValue("admin");
+    await screen.findByText("About Java");
   });
 });

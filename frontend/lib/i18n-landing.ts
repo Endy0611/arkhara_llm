@@ -13,7 +13,7 @@ export const landingEn = {
   "landing.nav.menu": "Menu",
   "landing.cta.dashboard": "Open dashboard",
   "landing.cta.signin": "Sign in",
-  "landing.cta.setup": "Set up",
+  "landing.cta.register": "Create account",
   "landing.cta.how": "See how it works",
   "landing.cta.faq": "Read the FAQ",
 
@@ -137,7 +137,7 @@ export const landingKm: Record<string, string> = {
   "landing.nav.menu": "ម៉ឺនុយ",
   "landing.cta.dashboard": "បើកផ្ទាំងគ្រប់គ្រង",
   "landing.cta.signin": "ចូលគណនី",
-  "landing.cta.setup": "រៀបចំ",
+  "landing.cta.register": "បង្កើតគណនី",
   "landing.cta.how": "មើលរបៀបដំណើរការ",
   "landing.cta.faq": "អានសំណួរញឹកញាប់",
 

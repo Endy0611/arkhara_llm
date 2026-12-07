@@ -1,17 +1,19 @@
 "use client";
 
 import { Loader2, LogIn } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { AuthField, FormAlert } from "@/components/auth/auth-fields";
+import { AUTH_LINK, AuthField, AuthLinks, FormAlert } from "@/components/auth/auth-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
 import { safeNext } from "@/lib/auth-redirect";
 import { useI18n } from "@/lib/i18n";
 
-export function LoginForm() {
+/** `registrationOpen` shows "No account? Create one" (hidden when ALLOW_REGISTRATION=false). */
+export function LoginForm({ registrationOpen = false }: { registrationOpen?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
@@ -60,6 +62,19 @@ export function LoginForm() {
             {pending ? <Loader2 className="animate-spin" aria-hidden /> : <LogIn aria-hidden />}
             {pending ? t("auth.signIn.pending") : t("auth.signIn.submit")}
           </Button>
+          <AuthLinks>
+            <Link href="/forgot-password" className={AUTH_LINK}>
+              {t("auth.signIn.forgot")}
+            </Link>
+            {registrationOpen ? (
+              <span>
+                {t("auth.signIn.noAccount")}{" "}
+                <Link href="/register" className={AUTH_LINK}>
+                  {t("auth.signIn.create")}
+                </Link>
+              </span>
+            ) : null}
+          </AuthLinks>
         </form>
       </CardContent>
     </Card>

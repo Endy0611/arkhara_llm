@@ -38,6 +38,7 @@ from app.model.entity import (
 from app.repository.conversation_repository import ConversationRepository
 from app.repository.message_repository import MessageRepository
 from app.repository.message_source_repository import MessageSourceRepository
+from app.security.caller import Caller
 from app.service.citation_validator import validate_citations
 from app.service.context_builder import ContextSource, build_context
 from app.service.embedding_service import EmbeddingService
@@ -114,6 +115,8 @@ class PreparedGeneration:
     tools_active: bool = False
     internet_enabled: bool = False
     tools_notice: str | None = None
+    # The signed-in user the answer is for (scopes tools such as list_documents). None for bot chats.
+    owner_id: str | None = None
     # Fixed reply when nothing was retrieved (a bot with no documents). None = the generic NO_RESULTS_ANSWER.
     no_results_answer: str | None = None
 
@@ -159,15 +162,21 @@ class ChatService:
         return ToolState(True, effective.internet_tools_enabled, None)
 
     # --- preparation (raises AppError -> JSON) --------------------------------------------
-    async def prepare_question(self, conversation_id: str, request: AskQuestionRequest) -> PreparedGeneration:
+    async def prepare_question(
+        self, caller: Caller, conversation_id: str, request: AskQuestionRequest
+    ) -> PreparedGeneration:
         effective = await self._settings.get_effective()
         requested = [str(i) for i in request.document_ids]
         async with self._sessions() as session:
-            if await ConversationRepository(session).get(conversation_id) is None:
+            if await ConversationRepository(session).get_owned(conversation_id, caller.user_id) is None:
                 raise ConversationNotFoundError()
         tool_state = await self._tool_state(effective)
         search_ids = await self._retrieval.resolve_scope(
-            request.document_scope, requested, self._config.ollama_embedding_model, allow_empty=tool_state.active
+            request.document_scope,
+            requested,
+            self._config.ollama_embedding_model,
+            caller.user_id,
+            allow_empty=tool_state.active,
         )
         top_k = request.top_k or effective.top_k
         user_id, assistant_id = await self._persist_turn(
@@ -195,6 +204,7 @@ class ChatService:
             tools_active=tool_state.active,
             internet_enabled=tool_state.internet,
             tools_notice=tool_state.notice,
+            owner_id=caller.user_id,
         )
 
     async def _persist_turn(
@@ -289,12 +299,22 @@ class ChatService:
             no_results_answer=no_results_answer,
         )
 
-    async def prepare_regenerate(self, message_id: str) -> PreparedGeneration:
+    async def _owns_message(self, session: AsyncSession, caller: Caller, message: Message | None) -> bool:
+        conversations = ConversationRepository(session)
+        return (
+            message is not None and await conversations.get_owned(message.conversation_id, caller.user_id) is not None
+        )
+
+    async def prepare_regenerate(self, caller: Caller, message_id: str) -> PreparedGeneration:
         effective = await self._settings.get_effective()
         async with self._sessions() as session:
             repo = MessageRepository(session)
             message = await repo.get(message_id)
-            if message is None or message.role != ROLE_ASSISTANT:
+            if (
+                message is None
+                or message.role != ROLE_ASSISTANT
+                or not await self._owns_message(session, caller, message)
+            ):
                 raise MessageNotFoundError()
             if message.status == MSG_GENERATING or self._registry.is_active(message_id):
                 raise MessageBusyError()
@@ -307,7 +327,7 @@ class ChatService:
             top_k = min(message.top_k or effective.top_k, self._config.max_top_k)
         tool_state = await self._tool_state(effective)
         search_ids = await self._retrieval.resolve_scope(
-            scope, requested, self._config.ollama_embedding_model, allow_empty=tool_state.active
+            scope, requested, self._config.ollama_embedding_model, caller.user_id, allow_empty=tool_state.active
         )
         async with self._sessions() as session:
             message = await MessageRepository(session).get(message_id)
@@ -345,9 +365,14 @@ class ChatService:
             tools_active=tool_state.active,
             internet_enabled=tool_state.internet,
             tools_notice=tool_state.notice,
+            owner_id=caller.user_id,
         )
 
-    def cancel(self, message_id: str) -> bool:
+    async def cancel(self, caller: Caller, message_id: str) -> bool:
+        """Another user's message answers exactly like an unknown one (not cancelled), so ids are not confirmed."""
+        async with self._sessions() as session:
+            if not await self._owns_message(session, caller, await MessageRepository(session).get(message_id)):
+                return False
         return self._registry.cancel(message_id)
 
     # --- streaming ------------------------------------------------------------------------
@@ -434,7 +459,7 @@ class ChatService:
                     entry = self._tool_entry(call, specs, len(tool_log))
                     tool_log.append(entry)
                     yield sse_event("tool", entry)
-                    outcome = await self._tools.call(call.name, call.arguments, p.internet_enabled)
+                    outcome = await self._tools.call(call.name, call.arguments, p.internet_enabled, owner_id=p.owner_id)
                     entry.update(
                         status="done" if outcome.ok else "error",
                         summary=outcome.summary,

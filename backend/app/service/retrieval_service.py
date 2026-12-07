@@ -60,21 +60,24 @@ class RetrievalService:
         scope: Literal["all", "selected"],
         document_ids: Sequence[str],
         embedding_model: str,
+        owner_id: str,
         allow_empty: bool = False,
     ) -> list[str]:
         """Validate the scope and return the searchable document ids. Raises before any streaming starts.
 
-        `allow_empty` lets scope "all" proceed with no Ready documents (tools can still answer).
+        Only `owner_id`'s documents are ever searchable: "all" is the owner's READY documents, and a "selected" id
+        of another user's document is reported as missing. `allow_empty` lets scope "all" proceed with no Ready
+        documents (tools can still answer).
         """
         async with self._sessions() as session:
             repo = DocumentRepository(session)
             if scope == "all":
-                ids = [d for d in await repo.ready_ids()]
+                ids = [d for d in await repo.ready_ids(owner_id)]
                 if not ids:
                     if allow_empty:
                         return []
                     raise NoReadyDocumentsError()
-                docs = await repo.get_many(ids)
+                docs = await repo.get_many(ids, owner_id)
                 matching = [d.id for d in docs if d.embedding_model == embedding_model]
                 if not matching:
                     raise ValidationAppError(
@@ -83,7 +86,7 @@ class RetrievalService:
                     )
                 return matching
             unique = list(dict.fromkeys(document_ids))
-            docs = {d.id: d for d in await repo.get_many(unique)}
+            docs = {d.id: d for d in await repo.get_many(unique, owner_id)}
         missing = [i for i in unique if i not in docs]
         if missing:
             raise DocumentNotFoundError("One or more selected documents do not exist.", {"missing": missing})

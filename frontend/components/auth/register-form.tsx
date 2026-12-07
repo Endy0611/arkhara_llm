@@ -1,11 +1,11 @@
 "use client";
 
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { AuthField, FormAlert, StrengthMeter } from "@/components/auth/auth-fields";
+import { AUTH_LINK, AuthField, AuthLinks, FormAlert, FormNotice, StrengthMeter } from "@/components/auth/auth-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
@@ -13,13 +13,14 @@ import { checkPassword } from "@/lib/auth-password";
 import { DEFAULT_AFTER_LOGIN } from "@/lib/auth-redirect";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
-export function SetupForm() {
+/** /register: name, email, password + confirmation. The first account becomes the admin (decided on the server). */
+export function RegisterForm() {
   const { t } = useI18n();
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [closed, setClosed] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,27 +32,33 @@ export function SetupForm() {
     }
     setPending(true);
     setError(null);
-    const { error: failed } = await authClient
-      .signUp.email({ email: String(form.get("email") ?? "").trim(), password, name: "Owner" })
-      .catch(() => ({ error: { status: 0 } }));
+    const { data, error: failed } = await authClient.signUp
+      .email({ name: String(form.get("name") ?? "").trim(), email: String(form.get("email") ?? "").trim(), password })
+      .catch(() => ({ data: null, error: { status: 0 } }));
     if (!failed) {
+      if (data && "token" in data && !data.token) {
+        // Email verification is required: no session until the address is confirmed.
+        setNotice(t("auth.register.verify"));
+        setPending(false);
+        return;
+      }
       router.replace(DEFAULT_AFTER_LOGIN);
       router.refresh();
       return;
     }
-    setClosed(failed.status === 403);
-    setError(t(failed.status === 403 ? "auth.setup.closed" : "auth.setup.error"));
+    setError(t(failed.status === 403 ? "auth.register.closed" : "auth.register.error"));
     setPending(false);
   }
 
   return (
     <Card className="rounded-xl shadow-sm">
       <CardHeader>
-        <CardTitle className="text-xl">{t("auth.setup.title")}</CardTitle>
-        <CardDescription>{t("auth.setup.subtitle")}</CardDescription>
+        <CardTitle className="text-xl">{t("auth.register.title")}</CardTitle>
+        <CardDescription>{t("auth.register.subtitle")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
+          <AuthField id="name" label={t("auth.register.name")} autoComplete="name" maxLength={100} required disabled={pending} />
           <AuthField id="email" label={t("auth.email")} type="email" autoComplete="username" required disabled={pending} />
           <AuthField
             id="password"
@@ -69,23 +76,26 @@ export function SetupForm() {
           <StrengthMeter password={password} />
           <AuthField
             id="confirm"
-            label={t("auth.setup.confirm")}
+            label={t("auth.register.confirm")}
             type="password"
             autoComplete="new-password"
             required
             disabled={pending}
           />
           <FormAlert message={error} />
-          {closed ? (
-            <Button asChild variant="outline" className="h-10 w-full rounded-lg">
-              <Link href="/login">{t("auth.signIn.title")}</Link>
-            </Button>
-          ) : (
-            <Button type="submit" className="h-10 w-full rounded-lg" disabled={pending}>
-              {pending ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
-              {pending ? t("auth.setup.pending") : t("auth.setup.submit")}
-            </Button>
-          )}
+          <FormNotice message={notice} />
+          <Button type="submit" className="h-10 w-full rounded-lg" disabled={pending || notice !== null}>
+            {pending ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />}
+            {pending ? t("auth.register.pending") : t("auth.register.submit")}
+          </Button>
+          <AuthLinks>
+            <span>
+              {t("auth.register.haveAccount")}{" "}
+              <Link href="/login" className={AUTH_LINK}>
+                {t("auth.signIn.title")}
+              </Link>
+            </span>
+          </AuthLinks>
         </form>
       </CardContent>
     </Card>

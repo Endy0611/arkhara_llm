@@ -33,5 +33,8 @@ if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= vi.fn()
 // Server actions check the session in run(). Unit tests run actions outside a request, so they are signed in by
 // default; tests of the guard itself use vi.importActual or mockResolvedValueOnce(null).
 vi.mock("@/lib/auth-guard", () => ({
-  requireOwner: vi.fn(async () => ({ userId: "owner", email: "owner@example.com" })),
+  requireOwner: vi.fn(async () => ({ userId: "owner", email: "owner@example.com", role: "admin" })),
 }));
+
+// Client components read the role from the Better Auth session; tests are the admin unless they say otherwise.
+vi.mock("@/hooks/use-role", () => ({ useRole: vi.fn(() => "admin") }));

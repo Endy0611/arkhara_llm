@@ -23,6 +23,8 @@ describe("safeNext (open redirect protection)", () => {
     "/%0d%0aSet-Cookie:x",
     "/login",
     "/setup",
+    "/register",
+    "/reset-password?token=x",
     "/\tevil",
   ])("falls back to /dashboard for %s", (raw) => {
     const result = safeNext(raw);

@@ -48,7 +48,7 @@ describe("guard coverage (meta-test)", () => {
       const actions = source.split(/\nexport async function /).slice(1);
       for (const body of actions) {
         const name = body.slice(0, body.indexOf("("));
-        expect(body.includes("run("), `${path.basename(file)}: ${name} must call run()`).toBe(true);
+        expect(/\brun(Admin)?\(/.test(body), `${path.basename(file)}: ${name} must call run() or runAdmin()`).toBe(true);
       }
       expect(source, file).not.toMatch(/export (const|default)/);
     }

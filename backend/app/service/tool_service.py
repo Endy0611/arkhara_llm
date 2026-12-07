@@ -333,7 +333,10 @@ class ToolService:
     def available(self, internet_enabled: bool) -> list[ToolSpec]:
         return [s for s in self.all_specs() if internet_enabled or not s.internet]
 
-    async def call(self, name: str, arguments: dict[str, Any], internet_enabled: bool) -> ToolOutcome:
+    async def call(
+        self, name: str, arguments: dict[str, Any], internet_enabled: bool, owner_id: str | None = None
+    ) -> ToolOutcome:
+        """`owner_id` is the signed-in user the chat runs for; it never comes from the model's arguments."""
         started = time.perf_counter()
         spec = next((s for s in self.all_specs() if s.name == name), None)
 
@@ -349,7 +352,7 @@ class ToolService:
             return done(False, "Internet tools are turned off by the user.", "Internet tools are off")
         try:
             content, summary = await asyncio.wait_for(
-                self._dispatch(spec, arguments or {}), timeout=self._config.tool_timeout_seconds
+                self._dispatch(spec, arguments or {}, owner_id), timeout=self._config.tool_timeout_seconds
             )
             return done(True, content, summary)
         except ToolError as exc:
@@ -362,7 +365,7 @@ class ToolService:
             logger.warning("tool_failed", tool=name, error_type=type(exc).__name__)
             return done(False, "The tool failed.", f"Failed ({type(exc).__name__})")
 
-    async def _dispatch(self, spec: ToolSpec, args: dict[str, Any]) -> tuple[str, str]:
+    async def _dispatch(self, spec: ToolSpec, args: dict[str, Any], owner_id: str | None) -> tuple[str, str]:
         if spec.source.startswith("mcp:"):
             assert self._mcp is not None
             server = spec.source.removeprefix("mcp:")
@@ -370,10 +373,11 @@ class ToolService:
             if not ok:
                 raise ToolError(text[:300] or "The MCP tool reported an error.")
             return text, f"{len(text):,} characters from {server}"
+        if spec.name == "list_documents":
+            return await self._list_documents(owner_id)
         handlers: dict[str, Callable[[dict[str, Any]], Awaitable[tuple[str, str]]]] = {
             "calculator": self._calculator,
             "current_datetime": self._datetime,
-            "list_documents": self._list_documents,
             "get_news": self._news,
             "fetch_web_page": self._web_page,
         }
@@ -389,9 +393,12 @@ class ToolService:
         text = f"{now:%A, %d %B %Y, %H:%M:%S} (UTC{now:%z}, {now.tzname()})"
         return text, text
 
-    async def _list_documents(self, _: dict[str, Any]) -> tuple[str, str]:
+    async def _list_documents(self, owner_id: str | None) -> tuple[str, str]:
+        """Only the signed-in user's own library; without a user there is nothing to list."""
+        if owner_id is None:
+            return "The library is empty.", "No documents"
         async with self._sessions() as session:
-            docs, total = await DocumentRepository(session).list_page(0, 50, None, None)
+            docs, total = await DocumentRepository(session).list_page(owner_id, 0, 50, None, None)
         if not docs:
             return "The library is empty.", "No documents"
         lines = [f"- {d.filename} | status {d.status} | {d.page_count or '?'} pages" for d in docs]

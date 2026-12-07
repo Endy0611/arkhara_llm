@@ -10,23 +10,27 @@ import { cn } from "@/lib/utils";
 
 /** Public answer of `GET /api/auth/state` (owned by the authentication feature). */
 export interface AuthState {
-  ownerExists: boolean;
   signedIn: boolean;
+  registrationOpen: boolean;
+  emailEnabled: boolean;
 }
 
 export const AUTH_STATE_URL = "/api/auth/state";
 
 export function parseAuthState(input: unknown): AuthState | null {
   if (typeof input !== "object" || input === null) return null;
-  const { ownerExists, signedIn } = input as Record<string, unknown>;
-  if (typeof ownerExists !== "boolean" || typeof signedIn !== "boolean") return null;
-  return { ownerExists, signedIn };
+  const { signedIn, registrationOpen, emailEnabled } = input as Record<string, unknown>;
+  if (typeof signedIn !== "boolean" || typeof registrationOpen !== "boolean" || typeof emailEnabled !== "boolean") return null;
+  return { signedIn, registrationOpen, emailEnabled };
 }
 
-/** Where the main button goes. While loading or after any failure it offers Sign in. */
-export function ctaTarget(state: AuthState | null): { href: string; label: MessageKey } {
+/**
+ * Where a button goes: Open dashboard when signed in; the hero buttons (`register`) offer Create account while
+ * registration is open; otherwise Sign in. While loading or after any failure it offers Sign in.
+ */
+export function ctaTarget(state: AuthState | null, register = false): { href: string; label: MessageKey } {
   if (state?.signedIn) return { href: "/dashboard", label: "landing.cta.dashboard" };
-  if (state && !state.ownerExists) return { href: "/setup", label: "landing.cta.setup" };
+  if (register && state?.registrationOpen) return { href: "/register", label: "landing.cta.register" };
   return { href: "/login", label: "landing.cta.signin" };
 }
 
@@ -52,9 +56,19 @@ export function useAuthState(): AuthState | null {
   return useContext(AuthStateContext);
 }
 
-export function AuthCta({ size = "sm", arrow = false, className }: { size?: "sm" | "lg"; arrow?: boolean; className?: string }) {
+export function AuthCta({
+  size = "sm",
+  arrow = false,
+  register = false,
+  className,
+}: {
+  size?: "sm" | "lg";
+  arrow?: boolean;
+  register?: boolean;
+  className?: string;
+}) {
   const { t } = useI18n();
-  const { href, label } = ctaTarget(useAuthState());
+  const { href, label } = ctaTarget(useAuthState(), register);
   return (
     <Button
       asChild

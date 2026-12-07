@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { ownerExists, sessionFromHeaders } from "@/lib/auth";
+import { registrationOpen, sessionFromHeaders } from "@/lib/auth";
 
 /**
  * First enforcement layer (docs/production.md section 4). Everything not on the allow-list needs a valid session:
@@ -8,7 +8,16 @@ import { ownerExists, sessionFromHeaders } from "@/lib/auth";
  * themselves (lib/auth-guard.ts); this is not the only check.
  */
 
-const PUBLIC_EXACT = new Set(["/", "/login", "/setup", "/icon.svg", "/favicon.ico", "/robots.txt"]);
+const PUBLIC_EXACT = new Set([
+  "/",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/icon.svg",
+  "/favicon.ico",
+  "/robots.txt",
+]);
 const PUBLIC_PREFIXES = ["/frames/", "/landing/", "/_next/", "/api/auth/"];
 
 export function isPublicPath(pathname: string): boolean {
@@ -18,11 +27,10 @@ export function isPublicPath(pathname: string): boolean {
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  if (pathname === "/login" || pathname === "/setup") {
-    const exists = await ownerExists().catch(() => true);
-    if (pathname === "/setup" && exists) return NextResponse.redirect(new URL("/login", request.url));
-    if (pathname === "/login" && !exists) return NextResponse.redirect(new URL("/setup", request.url));
-    return NextResponse.next();
+  // /setup (single owner, D-31) is gone: registration replaced it.
+  if (pathname === "/setup") return NextResponse.redirect(new URL("/register", request.url));
+  if (pathname === "/register" && !(await registrationOpen().catch(() => false))) {
+    return NextResponse.redirect(new URL("/login", request.url));
   }
   if (isPublicPath(pathname)) return NextResponse.next();
 

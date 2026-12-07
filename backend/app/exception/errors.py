@@ -128,5 +128,17 @@ class RateLimitedError(AppError):
     code, status_code, message = "RATE_LIMITED", 429, "Too many requests. Please wait a moment and try again."
 
 
+class UnauthorizedError(AppError):
+    code, status_code, message = "UNAUTHORIZED", 401, "A signed-in user is required."
+
+
+class ForbiddenError(AppError):
+    code, status_code, message = "FORBIDDEN", 403, "Only an administrator can do this."
+
+
+class QuotaExceededError(AppError):
+    code, status_code, message = "QUOTA_EXCEEDED", 422, "You have reached the limit for your account."
+
+
 class BotBusyError(AppError):
     code, status_code, message = "BOT_BUSY", 503, "The assistant is busy right now. Please try again shortly."

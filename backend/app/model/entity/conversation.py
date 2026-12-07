@@ -19,3 +19,5 @@ class Conversation(Base):
         String(36), ForeignKey("bots.id", ondelete="CASCADE"), nullable=True, index=True
     )
     visitor_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The user who owns it; for a bot conversation, the bot's owner (decision D-32).
+    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)

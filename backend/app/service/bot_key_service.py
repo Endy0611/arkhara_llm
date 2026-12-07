@@ -10,6 +10,7 @@ from app.model.dto.response.bot_response import CreatedKeyResponse
 from app.model.entity import BotKey
 from app.repository.bot_repository import BotKeyRepository, BotRepository
 from app.security.bot_keys import generate_key, hash_key, key_prefix, match_key
+from app.security.caller import Caller
 from app.utils.time import utc_now
 
 
@@ -17,9 +18,9 @@ class BotKeyService:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def create(self, bot_id: str) -> CreatedKeyResponse:
+    async def create(self, caller: Caller, bot_id: str) -> CreatedKeyResponse:
         async with self._sessions() as session:
-            bot = await BotRepository(session).get(bot_id)
+            bot = await BotRepository(session).get_owned(bot_id, caller.user_id)
             if bot is None:
                 raise BotNotFoundError()
             keys = BotKeyRepository(session)
@@ -42,16 +43,17 @@ class BotKeyService:
             await session.commit()
         return CreatedKeyResponse(id=key.id, key=plain, prefix=key.prefix, created_at=key.created_at)
 
-    async def revoke(self, bot_id: str, key_id: str) -> None:
+    async def revoke(self, caller: Caller, bot_id: str, key_id: str) -> None:
         async with self._sessions() as session:
+            bot = await BotRepository(session).get_owned(bot_id, caller.user_id)
+            if bot is None:
+                raise BotNotFoundError()
             key = await BotKeyRepository(session).get(bot_id, key_id)
             if key is None:
                 raise BotNotFoundError("Key not found.")
             if key.revoked_at is None:
                 key.revoked_at = utc_now()
-                bot = await BotRepository(session).get(bot_id)
-                if bot is not None:
-                    bot.updated_at = key.revoked_at
+                bot.updated_at = key.revoked_at
             await session.commit()
 
     async def verify(self, bot_id: str, provided: str | None) -> str | None:

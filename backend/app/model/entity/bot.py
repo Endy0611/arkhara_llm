@@ -36,6 +36,7 @@ class Bot(Base):
     allowed_origins: Mapped[list[str]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
 
 class BotDocument(Base):

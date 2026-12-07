@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { invalid, run } from "@/lib/action-result";
+import { invalid, run, runAdmin } from "@/lib/action-result";
 import { zodFieldErrors } from "@/lib/validation";
 import * as toolsService from "@/services/tools.service";
 import type { ActionResult } from "@/types/action";
@@ -17,5 +17,5 @@ export async function getToolsAction(): Promise<ActionResult<ToolsInfo>> {
 export async function updateToolSettingsAction(input: unknown): Promise<ActionResult<ToolsInfo>> {
   const parsed = toolSettingsSchema.safeParse(input);
   if (!parsed.success) return invalid(zodFieldErrors(parsed.error));
-  return run(() => toolsService.updateToolSettings(parsed.data));
+  return runAdmin(() => toolsService.updateToolSettings(parsed.data));
 }

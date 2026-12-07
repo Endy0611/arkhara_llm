@@ -17,6 +17,7 @@ from app.exception.errors import (
     DocumentNotFoundError,
     DuplicateDocumentError,
     InvalidFileError,
+    QuotaExceededError,
     ValidationAppError,
 )
 from app.model.dto.response.document_response import (
@@ -35,6 +36,7 @@ from app.model.entity import STATUS_FAILED, STATUS_PROCESSING, STATUS_READY, Doc
 from app.repository.chunk_repository import ChunkRepository
 from app.repository.document_repository import DocumentRepository
 from app.repository.message_source_repository import MessageSourceRepository
+from app.security.caller import Caller
 from app.security.file_validator import (
     check_extension,
     check_pdf_header,
@@ -109,11 +111,17 @@ class DocumentService:
         self._settings = settings_service
 
     # --- upload ---------------------------------------------------------------------------
-    async def upload(self, files: Sequence[UploadFile]) -> UploadOutcome:
+    async def upload(self, caller: Caller, files: Sequence[UploadFile]) -> UploadOutcome:
         if not files:
             raise ValidationAppError("Select at least one PDF to upload.")
         if len(files) > self._config.max_upload_files:
             raise InvalidFileError(f"Upload at most {self._config.max_upload_files} files at a time.")
+        limit = self._config.max_documents_per_user
+        async with self._sessions() as session:
+            room = limit - await DocumentRepository(session).count_for_owner(caller.user_id)
+        quota_message = f"Your library can hold at most {limit} documents. Delete some first."
+        if room <= 0:
+            raise QuotaExceededError(quota_message, {"max_documents": limit})
         effective = await self._settings.get_effective()
         items: list[UploadItemResponse] = []
         accepted: list[str] = []
@@ -121,8 +129,10 @@ class DocumentService:
         for upload in files:
             name = sanitize_display_name(upload.filename)
             try:
+                if len(accepted) >= room:
+                    raise QuotaExceededError(quota_message)
                 doc_id = await self._accept_one(
-                    upload, name, batch_checksums, effective.chunk_size, effective.chunk_overlap
+                    caller.user_id, upload, name, batch_checksums, effective.chunk_size, effective.chunk_overlap
                 )
             except AppError as exc:
                 items.append(
@@ -136,17 +146,23 @@ class DocumentService:
         response = UploadResponse(items=items, accepted=len(accepted), rejected=len(items) - len(accepted))
         return UploadOutcome(response=response, accepted_ids=accepted)
 
-    async def add_sample(self) -> UploadOutcome:
+    async def add_sample(self, caller: Caller) -> UploadOutcome:
         """The built-in sample PDF goes through exactly the same validation and ingestion as an upload."""
         data = await build_sample_pdf()
-        outcome = await self.upload([UploadFile(file=io.BytesIO(data), filename=SAMPLE_FILENAME)])
+        outcome = await self.upload(caller, [UploadFile(file=io.BytesIO(data), filename=SAMPLE_FILENAME)])
         item = outcome.response.items[0]
         if item.error_code == DuplicateDocumentError.code:
             raise DuplicateDocumentError(item.message)
         return outcome
 
     async def _accept_one(
-        self, upload: UploadFile, name: str, batch_checksums: set[str], chunk_size: int, chunk_overlap: int
+        self,
+        owner_id: str,
+        upload: UploadFile,
+        name: str,
+        batch_checksums: set[str],
+        chunk_size: int,
+        chunk_overlap: int,
     ) -> str:
         check_extension(name)
         data = await read_limited(upload, self._config.max_upload_bytes)
@@ -156,7 +172,7 @@ class DocumentService:
         if checksum in batch_checksums:
             raise DuplicateDocumentError("The same file appears more than once in this upload.")
         async with self._sessions() as session:
-            existing = await DocumentRepository(session).get_by_checksum(checksum)
+            existing = await DocumentRepository(session).get_by_checksum(checksum, owner_id)
         if existing is not None:
             raise DuplicateDocumentError(f"This document has already been uploaded as '{existing.filename}'.")
         await inspect_pdf(data, self._config.max_pdf_pages)
@@ -183,6 +199,7 @@ class DocumentService:
             processing_duration_ms=None,
             created_at=now,
             updated_at=now,
+            owner_id=owner_id,
         )
         try:
             async with self._sessions() as session:
@@ -198,12 +215,15 @@ class DocumentService:
         return doc_id
 
     # --- read -----------------------------------------------------------------------------
-    async def list(self, page: int, size: int, search: str | None, status: str | None) -> DocumentListResponse:
+    async def list(
+        self, caller: Caller, page: int, size: int, search: str | None, status: str | None
+    ) -> DocumentListResponse:
+        owner = caller.user_id
         async with self._sessions() as session:
             repo = DocumentRepository(session)
-            rows, total = await repo.list_page((page - 1) * size, size, search, status)
-            counts = await repo.count_by_status()
-            outdated = await repo.count_outdated(self._config.ollama_embedding_model)
+            rows, total = await repo.list_page(owner, (page - 1) * size, size, search, status)
+            counts = await repo.count_by_status(owner)
+            outdated = await repo.count_outdated(self._config.ollama_embedding_model, owner)
         return DocumentListResponse(
             items=[to_document_response(d) for d in rows],
             total=total,
@@ -218,19 +238,19 @@ class DocumentService:
             ),
         )
 
-    async def _require(self, session: AsyncSession, document_id: str) -> Document:
-        doc = await DocumentRepository(session).get(document_id)
+    async def _require(self, session: AsyncSession, caller: Caller, document_id: str) -> Document:
+        doc = await DocumentRepository(session).get_owned(document_id, caller.user_id)
         if doc is None:
             raise DocumentNotFoundError()
         return doc
 
-    async def get(self, document_id: str) -> DocumentResponse:
+    async def get(self, caller: Caller, document_id: str) -> DocumentResponse:
         async with self._sessions() as session:
-            return to_document_response(await self._require(session, document_id))
+            return to_document_response(await self._require(session, caller, document_id))
 
-    async def chunks(self, document_id: str, page: int, size: int) -> ChunkListResponse:
+    async def chunks(self, caller: Caller, document_id: str, page: int, size: int) -> ChunkListResponse:
         async with self._sessions() as session:
-            await self._require(session, document_id)
+            await self._require(session, caller, document_id)
             rows, total = await ChunkRepository(session).list_page(document_id, (page - 1) * size, size)
         return ChunkListResponse(
             items=[
@@ -249,9 +269,9 @@ class DocumentService:
             size=size,
         )
 
-    async def preview(self, document_id: str) -> DocumentPreviewResponse:
+    async def preview(self, caller: Caller, document_id: str) -> DocumentPreviewResponse:
         async with self._sessions() as session:
-            doc = await self._require(session, document_id)
+            doc = await self._require(session, caller, document_id)
         data = await self._storage.read(doc.stored_filename)
         result = await extract_pages(data)
         budget = self._config.preview_max_characters
@@ -269,10 +289,12 @@ class DocumentService:
             document_id=doc.id, page_count=result.page_count, pages=pages, truncated=truncated
         )
 
-    async def page_image(self, document_id: str, page_number: int, zoom: float, chunk_id: str | None) -> bytes:
+    async def page_image(
+        self, caller: Caller, document_id: str, page_number: int, zoom: float, chunk_id: str | None
+    ) -> bytes:
         """PNG of one stored page. A chunk on that page is highlighted; any other chunk id is ignored."""
         async with self._sessions() as session:
-            doc = await self._require(session, document_id)
+            doc = await self._require(session, caller, document_id)
             highlight = (
                 await ChunkRepository(session).content_on_page(document_id, page_number, chunk_id) if chunk_id else None
             )
@@ -280,10 +302,10 @@ class DocumentService:
         return await render_page_png(data, page_number, zoom, highlight)
 
     # --- mutate ---------------------------------------------------------------------------
-    async def mark_for_reprocess(self, document_id: str) -> ReprocessResponse:
+    async def mark_for_reprocess(self, caller: Caller, document_id: str) -> ReprocessResponse:
         effective = await self._settings.get_effective()
         async with self._sessions() as session:
-            doc = await self._require(session, document_id)
+            doc = await self._require(session, caller, document_id)
             if doc.status == STATUS_PROCESSING:
                 raise DocumentBusyError()
             doc.status = STATUS_PROCESSING
@@ -296,14 +318,14 @@ class DocumentService:
         logger.info("document_reprocess_requested", operation="reprocess", document_id=document_id)
         return ReprocessResponse(id=document_id, status="PROCESSING", message="Document queued for reprocessing")
 
-    async def mark_all_for_reprocess(self) -> tuple[Sequence[str], int]:
+    async def mark_all_for_reprocess(self, caller: Caller) -> tuple[Sequence[str], int]:
         """Queue every READY or FAILED document. Documents already PROCESSING are skipped, not an error."""
         effective = await self._settings.get_effective()
         queued: list[str] = []
         skipped = 0
         async with self._sessions() as session:
             now = utc_now()
-            for doc in await DocumentRepository(session).list_all():
+            for doc in await DocumentRepository(session).list_all(caller.user_id):
                 if doc.status == STATUS_PROCESSING:
                     skipped += 1
                     continue
@@ -318,10 +340,10 @@ class DocumentService:
         logger.info("document_reprocess_all_requested", operation="reprocess_all", queued=len(queued), skipped=skipped)
         return queued, skipped
 
-    async def delete(self, document_id: str) -> None:
+    async def delete(self, caller: Caller, document_id: str) -> None:
         """Spec 5.2 order. Vector or file failures keep the DB records so the delete can be retried."""
         async with self._sessions() as session:
-            doc = await self._require(session, document_id)
+            doc = await self._require(session, caller, document_id)
             if doc.status == STATUS_PROCESSING:
                 raise DocumentBusyError()
             stored = doc.stored_filename

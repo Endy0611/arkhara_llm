@@ -9,7 +9,7 @@ export function safeNext(raw: string | null | undefined): string {
   try {
     const url = new URL(raw, "http://same.invalid");
     if (url.origin !== "http://same.invalid") return DEFAULT_AFTER_LOGIN;
-    if (url.pathname === "/login" || url.pathname === "/setup") return DEFAULT_AFTER_LOGIN;
+    if (["/login", "/setup", "/register", "/forgot-password", "/reset-password"].includes(url.pathname)) return DEFAULT_AFTER_LOGIN;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return DEFAULT_AFTER_LOGIN;

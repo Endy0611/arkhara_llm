@@ -23,6 +23,12 @@ from app.service.ollama_service import ChatTurn, InstalledModel, ToolCallRequest
 
 EMBED_DIM = 64
 
+# Every request is made by a signed-in user (decision D-32). One default user, the admin, unless a test says otherwise.
+USER_A = "user-a"
+USER_B = "user-b"
+DEFAULT_IDENTITY = {"X-User-Id": USER_A, "X-User-Role": "admin"}
+USER_B_HEADERS = {"X-User-Id": USER_B, "X-User-Role": "user"}
+
 
 def fake_embedding(text: str) -> list[float]:
     """Deterministic bag-of-words vector so semantically overlapping texts are close."""
@@ -152,6 +158,20 @@ def run_migrations(settings: Settings) -> None:
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     cfg.set_main_option("sqlalchemy.url", settings.resolved_database_url)
     command.upgrade(cfg, "head")
+
+
+@pytest.fixture(autouse=True)
+def default_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every TestClient sends DEFAULT_IDENTITY unless the test passes its own headers (per client or per request).
+
+    A test that needs a request without identity removes the headers from `client.headers`.
+    """
+    original = TestClient.__init__
+
+    def init(self: TestClient, *args: Any, headers: dict[str, str] | None = None, **kwargs: Any) -> None:
+        original(self, *args, headers={**DEFAULT_IDENTITY, **(headers or {})}, **kwargs)
+
+    monkeypatch.setattr(TestClient, "__init__", init)
 
 
 @pytest.fixture

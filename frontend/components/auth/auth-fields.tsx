@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,3 +48,18 @@ export function FormAlert({ message }: { message: string | null }) {
     </p>
   );
 }
+/** A neutral, non-error outcome (for example "If an account exists, we sent a link"). */
+export function FormNotice({ message }: { message: string | null }) {
+  return (
+    <p role="status" className={cn("rounded-lg border bg-muted/40 px-3 py-2 text-sm", !message && "sr-only")}>
+      {message}
+    </p>
+  );
+}
+
+/** A small text link under an auth form ("Forgot password?", "No account? Create one"). */
+export function AuthLinks({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1 text-sm text-muted-foreground">{children}</div>;
+}
+
+export const AUTH_LINK = "font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none";
