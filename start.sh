@@ -6,7 +6,7 @@
 #   OLLAMA_CHAT_MODEL=qwen2.5-coder:7b ./start.sh
 set -euo pipefail
 
-CHAT_MODEL="${OLLAMA_CHAT_MODEL:-gemma3:4b}"
+CHAT_MODEL="${OLLAMA_CHAT_MODEL:-qwen3:8b}"
 EMBED_MODEL="${OLLAMA_EMBEDDING_MODEL:-embeddinggemma}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 MODE="${1:-local}"
@@ -56,7 +56,7 @@ cd "$ROOT/frontend"
 [ -f .env.local ] || cp .env.example .env.local
 pnpm install
 echo ""
-echo "App:      http://localhost:3000  (first visit: create the owner account at /setup)"
+echo "App:      http://localhost:3000  (first visit: create your account at /register - the first account is the admin)"
 echo "API docs: http://localhost:8000/docs"
 echo "Press Ctrl+C to stop both."
 pnpm dev

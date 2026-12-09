@@ -1,189 +1,210 @@
 # អក្ខរា (Akkhara)
 
-**Your Documents. Your Knowledge. Your Local AI.**
+**Your documents. Your knowledge. Your local AI.**
 
-អក្ខរា is a private, local-first document assistant. You upload PDFs, it indexes them with embeddings in a local vector database, and you ask questions answered by a language model running on your own machine. Every answer cites its sources, and the **Retrieval Inspector** shows exactly which chunks were used.
+Akkhara is a private, local-first document assistant. Upload PDFs, ask questions in plain language, and get answers from a
+language model that runs **on your own computer** (via [Ollama](https://ollama.com)). Every answer shows its sources, and you can
+open the exact PDF page with the cited passage highlighted. You can also turn your documents into a **chatbot** and put it on any
+website with one line of code.
 
-## Why
-
-Information lives in PDFs: course notes, manuals, books, papers, reports. Keyword search misses meaning, and cloud chatbots mean sending private documents to someone else's servers. អក្ខរា lets you ask questions in plain language, and your documents never leave your machine. Internet tools are opt-in and clearly marked.
+![Akkhara](frontend/public/frames/hero/desktop/frame-0140.webp)
 
 ## Features
 
-- **Documents.** Drag-and-drop PDF upload (up to 5 files, 20 MB each). The server validates content, size and SHA-256 duplicates. Processing status updates live, and each document has a detail view with extracted text and chunks, plus reprocess and delete.
-- **RAG chat.** Answers stream from `qwen3:8b`, rendered as Markdown with code highlighting and validated `[SOURCE n]` citations. You can search all documents or selected ones, and use copy, stop and regenerate.
-- **Hybrid search and follow-ups.** Meaning search and keyword search are combined, so exact terms, codes and Khmer words are found. Follow-up questions like "explain that more" use the last few turns.
-- **Retrieval Inspector.** For any answer: the question, embedding model, Top-K, retrieval time, and every chunk used, with rank, file, page, **raw cosine distance** and text.
-- **Settings.** Installed models, chat model, temperature, Top-K, context budget, chunking and system prompt. Missing models show install instructions; nothing is ever downloaded automatically.
-- **Dashboard.** Real counts, recent documents and conversations, and local system health.
-- **Tools and MCP (opt-in).** The model can call tools while it answers.
-  - **Local tools, on by default:** calculator, date and time, your document list.
-  - **Internet tools, off until you switch them on:** news search and reading a web page.
-  - **MCP servers:** you list them in `backend/mcp_servers.json`. Each tool call shows up as a chip above the answer, and online calls are marked.
-  - **Model requirement:** tools need a model that can call them (`qwen3:8b`, `qwen2.5-coder:7b`). `gemma3:4b` cannot. See [decision D-19](docs/decisions.md).
-
-- **See the source.** Click a citation, open the Retrieval Inspector, and press "View page" to see the real PDF page with the cited passage highlighted.
-- **First-run checklist.** The dashboard checks Ollama and the models, shows the exact install commands, and can add a sample PDF so you can try it in a minute.
-- **Chat with one document, export and backup.** A button on each document starts a chat scoped to it. Export a conversation as Markdown, and download a backup zip (database and PDFs) from Settings.
-- **RAG Studio: publish a bot anywhere.** Build a bot from chosen documents (prompt, look, welcome message), test it in a playground, then copy one `<script>` line onto any website to get a chat bubble that answers from that bot's documents with sources. Each bot has its own key, a list of allowed websites, rate limits and a kill switch. Runs on a server with HTTPS: see [docs/deployment.md](docs/deployment.md) and [docs/rag-studio.md](docs/rag-studio.md).
-- **English / ខ្មែរ interface.** Switch with the language button in the top bar. Your choice is remembered in this browser. Error messages and the deeper settings fields are still English.
-- **Modern UI.**
-  - Light and dark themes in gray, light blue and light orange.
-  - A sidebar that collapses to icons (button or Ctrl+B).
-  - Animated uploads.
-  - Suggestion chips when a chat is empty.
-  - The Geist font, with a Khmer fallback font.
-
-### MCP servers
-
-Copy `backend/mcp_servers.example.json` to `backend/mcp_servers.json`, enable the servers you want, and restart the backend. Mark a server `"internet": false` only if it never goes online. The file is gitignored because it can hold tokens. Servers can't be added from the browser.
-
-<!-- Screenshots: add docs/screenshots/*.png after running the app locally. -->
-
-## Tech stack
-
-| Part | Technology |
+| | |
 |---|---|
-| Frontend | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, Zod, React Markdown, React Dropzone, Sileo, pnpm |
-| Backend | Python 3.12, FastAPI, SQLAlchemy 2 (async), SQLite + Alembic, ChromaDB, PyMuPDF, Ollama SDK, structlog, uv |
-| AI | Ollama on the host: `qwen3:8b` (chat), `embeddinggemma` (embeddings) |
+| **Chat with your PDFs** | Answers stream in with `[1]` citations. Click one to see the real PDF page with the passage highlighted. |
+| **Private by default** | Documents, vectors, questions and answers stay on your machine. No cloud AI, no tracking. |
+| **Smart search** | Meaning search and keyword search combined, so exact terms and Khmer words are found too. |
+| **Follow-up questions** | "Explain that more" works: the last few turns are remembered. |
+| **Tools (optional)** | Calculator, date, document list; news and web pages only if you switch internet tools on. MCP servers supported. |
+| **RAG Studio** | Build a bot from chosen documents, test it in a playground, and publish it as a chat bubble with one `<script>` tag. |
+| **Accounts** | Register, sign in, forgot password. Each user only sees their own documents, chats and bots. The first account is the admin. |
+| **English / ខ្មែរ** | Full interface in both languages, light and dark theme. |
 
-## Architecture
+## Requirements
 
-```
-Browser ─▶ Next.js (component → server action → service) ─▶ FastAPI ─▶ Ollama · ChromaDB · SQLite · files
-Chat:     use-chat-stream ─▶ Next route handler (SSE proxy) ─▶ FastAPI
-```
+| What | Version | Get it |
+|---|---|---|
+| Ollama | latest | <https://ollama.com/download> |
+| Python | 3.12+ | <https://www.python.org> |
+| uv (Python package manager) | latest | `pip install uv` or <https://docs.astral.sh/uv/> |
+| Node.js | 22+ | <https://nodejs.org> |
+| pnpm | via Corepack | `corepack enable` |
 
-The browser never talks to FastAPI directly. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram and layers, [docs/workflows.md](docs/workflows.md) for the ingestion and Q&A flow, and [docs/decisions.md](docs/decisions.md) for the reasons behind them.
-
-### RAG pipeline
-
-1. **Ingestion:** PDF → validation → PyMuPDF page extraction → paragraph-aware chunking (about 800 estimated tokens, 120 overlap, never across pages) → EmbeddingGemma (batched) → ChromaDB (`cosine`).
-2. **Question answering:** question → query embedding → Top-K search over Ready documents → dedupe and label `SOURCE n` within a character budget → fenced prompt → Qwen 3 streams the answer → citations validated against the retrieved sources → everything persisted.
-
-If nothing relevant is found, the model isn't called and the app says so.
-
-### Database
-
-- **SQLite** (through Alembic migrations): `documents`, `document_chunks`, `conversations`, `messages` (each answer stores its retrieval run), `message_sources` (snapshots of the chunks behind each answer) and `app_settings`.
-- **ChromaDB:** vectors.
-
-## Project layout
-
-```
-backend/   FastAPI app (config, controller, model/{entity,dto}, service, repository, security, exception, utils), alembic/, tests/
-frontend/  Next.js app (app/, components/, actions/, services/, hooks/, lib/, types/)
-docs/      ARCHITECTURE, api, workflows, testing, decisions, implementation-plan, spec/
-docker-compose.yml
-```
-
-## Prerequisites
-
-- **Ollama** installed on the host: https://ollama.com/download
-- **Python 3.12+** with **uv**: https://docs.astral.sh/uv/
-- **Node.js 22** with **pnpm**: `corepack enable`
-- Optional: **Docker Desktop**
-
-### Install the models
-
-Run these once; the app never pulls models by itself:
-
-```bash
-ollama pull qwen3:8b
-ollama pull embeddinggemma
-```
-
-Ollama must be running: `ollama serve`, or start the Ollama app on Windows or macOS.
-
-## Configuration
-
-| File | Purpose |
-|---|---|
-| `backend/.env.example` | All backend settings: model names, limits, paths, CORS, timeouts. Copy to `backend/.env` to override. Defaults work as-is. |
-| `frontend/.env.example` | `API_BASE_URL` (server-only). Copy to `frontend/.env.local`. |
-| `.env.example` | Docker Compose overrides |
-
-**The embedding model is part of the index.** If you change `OLLAMA_EMBEDDING_MODEL` after indexing, the status page reports the mismatch. Delete `backend/storage/chroma` and reprocess your documents.
+Hardware: 16 GB RAM recommended. A GPU (for example an RTX with 8 GB VRAM) makes answers much faster but is not required.
 
 ## Quick start
 
-From PowerShell, with Ollama running: `.\start.ps1` (or `.\start.ps1 docker`). It opens one window for the backend and one for the frontend.
-
-From Git Bash:
+### 1. Get the code
 
 ```bash
-./start.sh            # backend + frontend on this PC
-./start.sh docker     # docker compose up --build
-OLLAMA_CHAT_MODEL=qwen2.5-coder:7b ./start.sh   # pick another installed chat model
+git clone https://github.com/Endy0611/arkhara_llm.git
+cd arkhara_llm
 ```
 
-The script checks that Ollama is running and that both models are installed (default chat model `gemma3:4b`, embedding `embeddinggemma`); it never pulls models. Ctrl+C stops everything.
+### 2. Install the AI models (once)
 
-## Run locally
-
-Backend:
+Start the Ollama app, then:
 
 ```bash
+ollama pull qwen3:8b          # chat model (can use tools)
+ollama pull embeddinggemma    # embedding model (search)
+```
+
+Smaller PC? Use `qwen3:4b` or `qwen2.5-coder:7b` instead of `qwen3:8b`. Models are never downloaded automatically.
+
+### 3. Start the app
+
+**Windows (PowerShell):**
+
+```powershell
+.\start.ps1
+# another chat model:  $env:OLLAMA_CHAT_MODEL = "qwen2.5-coder:7b"; .\start.ps1
+```
+
+If PowerShell blocks the script, run `Set-ExecutionPolicy -Scope Process Bypass` first.
+
+**macOS / Linux / Git Bash:**
+
+```bash
+./start.sh
+# another chat model:  OLLAMA_CHAT_MODEL=qwen2.5-coder:7b ./start.sh
+```
+
+The script checks Ollama and the models, installs dependencies, prepares the database and starts two servers:
+
+| | Address |
+|---|---|
+| App | <http://localhost:3000> |
+| API docs | <http://localhost:8000/docs> |
+
+The first start takes a few minutes (installing packages). Stop with **Ctrl+C** (or close the two windows on Windows).
+
+### 4. First use
+
+1. Open <http://localhost:3000/register> and create your account. **The first account becomes the admin.**
+2. Go to **Documents** and upload a PDF (or click **Try the sample PDF** on the dashboard). Wait until it shows **Ready**.
+3. Click **New Chat** and ask a question. Click a citation, then **View page** to see the source.
+4. Optional: **Studio → New bot** to build a chatbot and get its embed snippet.
+
+## Run it manually (without the start script)
+
+```bash
+# terminal 1 - backend
 cd backend
 uv sync
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
 
-Frontend, in a second terminal:
-
-```bash
+# terminal 2 - frontend
 cd frontend
+cp .env.example .env.local        # Windows: Copy-Item .env.example .env.local
 pnpm install
-cp .env.example .env.local        # Windows PowerShell: Copy-Item .env.example .env.local
 pnpm dev
 ```
 
-Open http://localhost:3000. The API docs are at http://localhost:8000/docs.
+## Pages
 
-**Windows notes.** Run the commands in PowerShell or Git Bash. If `ollama` isn't on your PATH, start the Ollama app from the Start menu. Local data is stored in `backend\storage\`.
+| URL | What it is |
+|---|---|
+| `/` | Landing page with the scroll animation |
+| `/register`, `/login`, `/forgot-password` | Accounts |
+| `/dashboard` | Overview, setup checklist, system status |
+| `/documents` | Upload and manage PDFs |
+| `/chat` | Conversations with citations and the Retrieval Inspector |
+| `/studio` | Build, test and publish chatbots |
+| `/settings` | Models, tools and backups (admin), your account (everyone) |
+
+## Put a bot on your website
+
+In **Studio → your bot → Publish**: add your website address, create a key, publish, and copy the snippet:
+
+```html
+<script src="https://bots.example.com/public/v1/widget.js" data-bot="BOT_ID" data-key="pk_live_..." async></script>
+```
+
+The bot only answers on the websites you allow, has rate limits, and can be switched off at any time. For other websites to reach
+it, the app must run on a server: see [docs/deployment.md](docs/deployment.md).
+
+## Configuration
+
+Defaults work out of the box. To change something, copy the template and edit the copy (never commit real `.env` files):
+
+| File | Copy to | Main settings |
+|---|---|---|
+| `backend/.env.example` | `backend/.env` | `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBEDDING_MODEL`, upload limits, chunking, tools, bot limits |
+| `frontend/.env.example` | `frontend/.env.local` | `API_BASE_URL`, `ALLOW_REGISTRATION`, `SMTP_*` (password-reset emails), `AUTH_SECRET` (production) |
+
+- **Password reset emails** need the `SMTP_*` settings. Without them, in development the reset link is printed in the frontend window.
+- **Close sign-ups** on a public server with `ALLOW_REGISTRATION=false`.
+- The chat model can also be changed in the app: **Settings** (admin).
 
 ## Docker
 
 ```bash
-docker compose up --build
+# AUTH_SECRET must be set (32+ random characters); the start script generates one for you:
+./start.sh docker          # or:  .\start.ps1 docker
 ```
 
-- Ollama keeps running on the host. The backend reaches it at `http://host.docker.internal:11434`; on Linux the compose file maps that name with `host-gateway`.
-- Data lives in the `docuchat-storage` volume.
-- The frontend calls the backend at `http://backend:8000/api/v1` inside the compose network.
+Ollama keeps running on your computer; the containers reach it at `host.docker.internal`.
 
-## Testing
+## Deploy to a server (HTTPS)
 
-End-to-end tests (real browser, fake Ollama, no models needed): `cd frontend && pnpm exec playwright install chromium` once, then `pnpm e2e`. A proposed GitHub Actions workflow is in `docs/ci/github-actions-ci.yml`; copy it to `.github/workflows/ci.yml` to enable it.
-
+The `deploy/` folder contains a production setup with Caddy (automatic HTTPS), the app and an optional Ollama container.
 
 ```bash
-cd backend && uv run pytest -q && uv run ruff check .
-cd frontend && pnpm test && pnpm lint && pnpm build
+cd deploy
+cp .env.prod.example .env     # fill in your domains, email and secrets
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Ollama is mocked in automated tests. See [docs/testing.md](docs/testing.md) for coverage, the manual end-to-end checklist and recorded results.
+Then open `https://<your admin domain>/register` immediately and create the admin account. Full guide: [docs/deployment.md](docs/deployment.md).
 
-## Privacy
+## Tests
 
-- Your PDFs, extracted text, embeddings, questions, prompts and answers are stored only on this machine: in `backend/storage/`, or the Docker volume.
-- All inference goes to your local Ollama (`OLLAMA_BASE_URL`). There are no cloud AI providers, analytics or tracking. ChromaDB telemetry is disabled, and fonts are system fonts, so nothing is downloaded.
-- Retrieved document text is treated as untrusted: it is fenced in the prompt and can't override instructions. Citations are checked against what was actually retrieved.
+```bash
+cd backend  && uv run pytest -q && uv run ruff check .
+cd frontend && pnpm test && pnpm lint && pnpm typecheck && pnpm build
+cd frontend && pnpm exec playwright install chromium && pnpm e2e    # browser tests (no Ollama needed)
+cd widget   && pnpm test
+```
 
-## Known limitations
+## Project structure
 
-- No OCR: scanned or image-only PDFs are rejected with a clear message.
-- Token counts are estimates (about 4 characters per token); no exact Qwen tokenizer is used.
-- Each question is answered from retrieval only; earlier chat turns are not included in the prompt.
-- Single user, single process. Cancellation state lives in memory.
-- Answer quality and speed depend on your hardware and model. No benchmarks are claimed.
+```
+backend/    FastAPI API: documents, RAG chat, tools, bots, public widget API, Alembic migrations, tests
+frontend/   Next.js app: landing page, accounts, dashboard, chat, Studio, settings, e2e tests
+widget/     The embeddable chat bubble (builds to backend/app/static/widget.js)
+tools/      hero-frames: renders the landing page 3D animation frames
+deploy/     Production Docker Compose + Caddy
+docs/       Architecture, API, decisions, deployment, testing
+```
 
-## Future improvements
+## Troubleshooting
 
-OCR for scanned PDFs, hybrid keyword and vector search, re-ranking, optional chat history in prompts, exact token counting, export of conversations.
+| Problem | Fix |
+|---|---|
+| `uv` or `ollama` is not recognized | Install it, or add it to PATH (Windows: reopen the terminal after installing). |
+| "Ollama offline" in the app | Open the Ollama app (or run `ollama serve`). |
+| "Model missing" | `ollama pull <model>`, or pick an installed model in Settings. |
+| Port 3000 or 8000 already in use | Close the other program, or stop the old app windows. |
+| Answers are slow | Use a smaller model (`qwen3:4b`) or a GPU. |
+| Scanned PDF rejected | Only PDFs with real text are supported (no OCR yet). |
+| Forgot password, no email set up | Use **Forgot password?**; in development the link appears in the frontend window. |
 
-## API
+## Privacy and security
 
-See [docs/api.md](docs/api.md), or OpenAPI at `/docs` while the backend runs in development mode.
+- Everything (PDFs, vectors, chats) is stored in `backend/storage/` on your machine.
+- AI runs on your local Ollama. Internet tools are off unless you switch them on.
+- Passwords are handled by [Better Auth](https://www.better-auth.com); the backend only accepts requests from the frontend (internal token).
+- Published bots are protected by a key, an allowed-website list and rate limits.
+
+## Documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [API](docs/api.md) · [Deployment](docs/deployment.md) · [RAG Studio](docs/rag-studio.md) ·
+[Testing](docs/testing.md) · [Decisions](docs/decisions.md)
+
+## License
+
+No license has been chosen yet. Add a `LICENSE` file before making the repository public.

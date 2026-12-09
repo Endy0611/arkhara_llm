@@ -6,7 +6,7 @@
 param([ValidateSet("local", "docker")][string]$Mode = "local")
 $ErrorActionPreference = "Stop"
 
-$ChatModel = if ($env:OLLAMA_CHAT_MODEL) { $env:OLLAMA_CHAT_MODEL } else { "gemma3:4b" }
+$ChatModel = if ($env:OLLAMA_CHAT_MODEL) { $env:OLLAMA_CHAT_MODEL } else { "qwen3:8b" }
 $EmbedModel = if ($env:OLLAMA_EMBEDDING_MODEL) { $env:OLLAMA_EMBEDDING_MODEL } else { "embeddinggemma" }
 $Root = $PSScriptRoot
 
@@ -50,6 +50,7 @@ uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 "@
 $frontendCmd = @"
 Set-Location '$Root\frontend'
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 pnpm install; if (`$LASTEXITCODE -ne 0) { Read-Host 'pnpm install failed. Press Enter'; exit 1 }
 pnpm dev
 "@
@@ -59,6 +60,6 @@ Start-Process powershell -ArgumentList "-NoExit", "-NoProfile", "-ExecutionPolic
 
 Write-Host ""
 Write-Host "Backend and frontend are starting in two new windows."
-Write-Host "App:      http://localhost:3000  (first visit: create the owner account at /setup)"
+Write-Host "App:      http://localhost:3000  (first visit: create your account at /register - the first account is the admin)"
 Write-Host "API docs: http://localhost:8000/docs"
 Write-Host "To stop: press Ctrl+C in each window, or close them."
